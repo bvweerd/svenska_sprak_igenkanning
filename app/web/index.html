@@ -51,6 +51,7 @@
   #luisterwoorden button.fout { border-bottom: 3px solid var(--fout); background: #c6282830; color: var(--fout); font-weight: 600; }
   #luisterwoorden button.let_op { border-bottom: 2px dashed #e08a00; }
   #luisterwoorden button.actief { background: #2463eb22; }
+  button.speelt { border-color: var(--blauw); color: var(--blauw); font-weight: 600; }
   #woordinfo { border-left: 3px solid var(--rand); padding: .3rem .6rem; margin-top: .3rem; color: CanvasText; }
   #patronenlijst li::before { content: "•"; color: var(--blauw); margin-right: .4rem; }
   ul { padding-left: 0; list-style: none; margin: .5rem 0 0; }
@@ -139,7 +140,7 @@
   <div class="klein" id="patronen-bron"></div>
 </div>
 <p class="klein">Microfoon werkt niet op een nieuw apparaat? <a href="/certificaat">Certificaat installeren</a>.
-  <span class="toetsen">Toetsen: spatie = opnemen/stoppen, ← → = vorig/volgend stuk.</span></p>
+  <span class="toetsen">Toetsen: spatie = opnemen/stoppen, ← → = vorig/volgend stuk, Esc = afspelen stoppen.</span></p>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -231,7 +232,7 @@ function ga(stap) {
   let i = teksten.indexOf(tekst), p = plek + stap;
   if (p >= tekst.stukken.length) { tekst = teksten[(i + 1) % teksten.length]; p = 0; }
   else if (p < 0) { tekst = teksten[(i - 1 + teksten.length) % teksten.length]; p = tekst.stukken.length - 1; }
-  plek = p; toon();
+  plek = p; stopAfspelen(); toon();
   $("stukkaart").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
@@ -261,20 +262,23 @@ document.addEventListener("keydown", (e) => {
   if (e.key === " ") { e.preventDefault(); if (!$("opnemen").disabled) $("opnemen").click(); }
   else if (e.key === "ArrowRight") { e.preventDefault(); ga(1); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); ga(-1); }
+  else if (e.key === "Escape") stopAfspelen();
 });
 
-$("voorbeeld").onclick = async () => {
+$("voorbeeld").onclick = () => speelMetKnop($("voorbeeld"), async (nr) => {
   try { await speel("/api/voorbeeld/" + stuk().id); }
   catch (e) {
+    if (nr !== afspeelNr) return;
     // Nog geen voorbeeld (de voorbeeldstem werkt de teksten één voor één af): de stem van de browser.
     $("status").textContent = "Het voorbeeld van dit stuk wordt nog gemaakt; nu de stem van je browser.";
     const u = new SpeechSynthesisUtterance(stuk().tekst);
     u.lang = "sv-SE";
     const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").startsWith("sv"));
     if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    speechSynthesis.cancel();
+    await new Promise((klaar) => { u.onend = u.onerror = klaar; speechSynthesis.speak(u); });
   }
-};
+});
 
 // ---------- microfoon ----------
 let micInfo = null, meterStop = null;
@@ -336,6 +340,7 @@ function mimeType() {
 
 // ---------- opnemen en versturen ----------
 $("opnemen").onclick = async () => {
+  stopAfspelen();
   if (recorder && recorder.state === "recording") { recorder.stop(); return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
@@ -409,6 +414,27 @@ async function volg(stukId, naam) {
 // ---------- luisteren ----------
 let audioCtx = null, laatste = null, bron = null;
 const buffers = {};
+// Afspelen stoppen: een knop die speelt, toont „⏹ Stop” (nog eens klikken = stoppen); Escape, een ander stuk of
+// opnemen stopt ook. afspeelNr telt op bij elke stop, zodat een reeks (eigen woord → voorbeeld) niet doorloopt.
+let afspeelNr = 0, speelKnop = null;
+function zetSpeelKnop(k) {
+  if (speelKnop) { speelKnop.textContent = speelKnop.dataset.label; speelKnop.classList.remove("speelt"); }
+  speelKnop = k;
+  if (k) { k.dataset.label = k.textContent; k.textContent = "⏹ Stop"; k.classList.add("speelt"); }
+}
+function stopAfspelen() {
+  afspeelNr++;
+  if (bron) { try { bron.stop(); } catch (e) {} bron = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  zetSpeelKnop(null);
+}
+async function speelMetKnop(knop, afspelen) {
+  if (speelKnop === knop) { stopAfspelen(); return; }
+  stopAfspelen();
+  const nr = afspeelNr;
+  zetSpeelKnop(knop);
+  try { await afspelen(nr); } finally { if (nr === afspeelNr) zetSpeelKnop(null); }
+}
 async function buffer(url) {
   audioCtx = audioCtx || new AudioContext();
   if (!buffers[url]) buffers[url] = (async () => {
@@ -423,7 +449,9 @@ async function speel(url, van, tot, volgende) {
   // volgende: begin van het volgende woord. Zit daartussen een pauze, dan loopt het stuk door tot het geluid
   // echt ophoudt: MFA's woordenboek mist soms een klank (pluto = „p l ɵ ɔ”, zonder t) en zet het eind van het
   // woord dan te vroeg; de rest belandt in de pauze ("plu" in plaats van "pluto").
+  const nr = afspeelNr;
   const b = await buffer(url);
+  if (nr !== afspeelNr) return;                  // intussen gestopt
   if (bron) { try { bron.stop(); } catch (e) {} }
   bron = audioCtx.createBufferSource(); bron.buffer = b;
   const gain = audioCtx.createGain();
@@ -468,6 +496,8 @@ function stilsteMoment(b, van, tot) {
 async function vergelijk(i) {
   const w = laatste && laatste.woorden[i];
   if (!w) return;
+  stopAfspelen();
+  const nr = afspeelNr;
   const knop = $("luisterwoorden").children[i];
   knop && knop.classList.add("actief");
   try {
@@ -477,6 +507,7 @@ async function vergelijk(i) {
     const na = (soort) => { const v = laatste.woorden.slice(i + 1).find((x) => x[soort]); return v ? v[soort][0] : w[soort][1] + 0.6; };
     if (w.eigen) await speel(laatste.audio.eigen, ...w.eigen);
     await new Promise((r) => setTimeout(r, 300));
+    if (nr !== afspeelNr) return;
     if (w.voorbeeld && laatste.audio.voorbeeld) await speel(laatste.audio.voorbeeld, ...w.voorbeeld, na("voorbeeld"));
   } finally { knop && knop.classList.remove("actief"); }
 }
@@ -538,9 +569,9 @@ function toonLuister(uit) {
     };
     $("luisterwoorden").append(k, " ");
   });
-  $("hele-eigen").onclick = () => speel(uit.audio.eigen);
+  $("hele-eigen").onclick = () => speelMetKnop($("hele-eigen"), () => speel(uit.audio.eigen));
   $("hele-voorbeeld").hidden = !uit.audio.voorbeeld;
-  $("hele-voorbeeld").onclick = () => speel(uit.audio.voorbeeld);
+  $("hele-voorbeeld").onclick = () => speelMetKnop($("hele-voorbeeld"), () => speel(uit.audio.voorbeeld));
 }
 
 async function laadPatronen() {
