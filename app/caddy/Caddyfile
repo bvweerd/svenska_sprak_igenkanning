@@ -5,6 +5,8 @@
 	# Geen poging om het rootcertificaat in de container zelf te installeren.
 	skip_install_trust
 	auto_https disable_redirects
+	# Browsers sturen geen SNI mee bij een IP-adres in de adresbalk; zonder dit faalt de TLS-handshake.
+	default_sni {$DEFAULT_SNI:localhost}
 }
 
 {$SITE_ADRESSEN} {

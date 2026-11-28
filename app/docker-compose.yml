@@ -27,6 +27,7 @@ services:
     ports: ["${HTTPS_POORT:-8443}:${HTTPS_POORT:-8443}"]
     environment:
       SITE_ADRESSEN: ${SITE_ADRESSEN:-https://localhost:8443}
+      DEFAULT_SNI: ${DEFAULT_SNI:-localhost}      # certificaat voor wie geen naam meestuurt (IP-adres)
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data

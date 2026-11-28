@@ -42,8 +42,9 @@ docker compose up -d
 ```
 
 Geef de server een **vast IP-adres** in de router (of gebruik een naam als `server.local`) en zet precies die
-adressen in `SITE_ADRESSEN`: het certificaat geldt alleen daarvoor. Alleen via het thuisnetwerk; zet geen poort open
-in de router.
+adressen in `SITE_ADRESSEN`: het certificaat geldt alleen daarvoor. Open je de trainer via het IP-adres, zet dat
+adres dan ook in `DEFAULT_SNI` (browsers sturen bij een IP-adres geen naam mee; zonder dit: SSL-protocolfout).
+Alleen via het thuisnetwerk; zet geen poort open in de router.
 
 Daarna op elk apparaat:
 1. Open `https://<server>:8443/certificaat` (de browser waarschuwt eenmalig: doorgaan), download het certificaat en
