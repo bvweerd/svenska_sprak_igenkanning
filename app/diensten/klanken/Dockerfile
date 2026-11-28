@@ -1,7 +1,11 @@
 FROM python:3.11-slim
+# espeak-ng en phonemizer: de tokenizer van het espeak-klankmodel (Wav2Vec2PhonemeCTCTokenizer) laadt niet zonder,
+# ook al zet de API zelf geen tekst om naar klanken.
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
 # CPU-versie van PyTorch (veel kleiner dan de CUDA-versie).
 RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir "transformers>=4.46,<5" soundfile numpy huggingface_hub
+    && pip install --no-cache-dir "transformers>=4.46,<5" soundfile numpy huggingface_hub phonemizer
 WORKDIR /app
 COPY diensten/klanken/download.py ./
 RUN python download.py
