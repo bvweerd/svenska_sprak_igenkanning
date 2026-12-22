@@ -50,6 +50,7 @@ jobs:
         working-directory: app
         run: |
           cp .env.voorbeeld .env
+          mkdir -p data/caddy data/caddy-config && chmod -R 777 data   # Caddy runs as uid 1000
           docker compose --profile bijwerken config --quiet
           docker compose build web importeer
           docker compose run --rm --no-deps web python -c "import server"
