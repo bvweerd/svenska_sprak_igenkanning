@@ -16,11 +16,10 @@ import traceback
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
-from coach import eindoordeel, kies_tips, niets_gehoord, patronen, score_van, woordtijden, zet_namen
-from gedeeld import (SCORE_KLANKEN, bewerkingen, doel_variant, klank_oordeel, lees_klank_varianten,
-                          normaliseer, zet_om)
+from coach import eindoordeel, keuzes_op_plek, kies_tips, niets_gehoord, patronen, score_van, woordtijden, zet_namen
+from gedeeld import SCORE_KLANKEN, bewerkingen, doel_variant, klank_oordeel, lees_klank_varianten, normaliseer, zet_om
 
 DATA = Path(os.environ.get("DATA", "/data"))
 TEKSTEN = Path(os.environ.get("TEKSTEN", "/teksten/teksten.json"))
@@ -36,6 +35,7 @@ API = {  # volgorde = volgorde van analyseren
 EXT = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3",
        "audio/wav": "wav", "audio/x-wav": "wav", "audio/aac": "aac"}
 NAAM = re.compile(r"[A-Za-z0-9-]+__\d{8}-\d{6}")
+MAX_OPNAME = 50 * 1024 * 1024      # zoals max_size in de Caddyfile
 PATROON_STUKKEN = 30      # patronen over de laatste opname van zoveel recent geoefende stukken
 
 
@@ -74,13 +74,16 @@ class Teksten:
                 return
             if m == self.mtime:
                 return
-            self.data = json.loads(TEKSTEN.read_text(encoding="utf-8"))
-            self.stukken = {}
-            for t in self.data["teksten"]:
-                for i, s in enumerate(t["stukken"]):
-                    self.stukken[s["id"]] = dict(s, tekst_id=t["id"], nr=i + 1, van=len(t["stukken"]))
-            zet_namen(s["tekst"] for s in self.stukken.values())
-            self.mtime = m
+            try:
+                data = json.loads(TEKSTEN.read_text(encoding="utf-8"))
+                stukken = {s["id"]: dict(s, tekst_id=t["id"], nr=i + 1, van=len(t["stukken"]))
+                           for t in data["teksten"] for i, s in enumerate(t["stukken"])}
+            except (OSError, ValueError, KeyError, TypeError):
+                # Bijvoorbeeld midden in een 'git pull': verder met de oude teksten, straks nog eens proberen.
+                traceback.print_exc()
+                return
+            self.data, self.stukken, self.mtime = data, stukken, m
+            zet_namen(s["tekst"] for s in stukken.values())
 
     def stuk(self, stuk_id):
         self.ververs()
@@ -137,15 +140,30 @@ def lees_index(gebruiker):
         return {}
 
 
+def schrijf_json(pad, data):
+    """In één keer vervangen: wie intussen leest, ziet het oude of het nieuwe bestand, nooit een half."""
+    tmp = pad.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(pad)
+
+
 def zet_in_index(gebruiker, naam, waarden, vervang=False):
     """Werkt het oordeel van een opname in index.json bij; vervang=True gooit de oude velden weg."""
     with _index_lock:
         idx = lees_index(gebruiker)
         idx[naam] = dict(waarden) if vervang else dict(idx.get(naam, {}), **waarden)
-        pad = map_van(gebruiker) / "index.json"
-        tmp = pad.with_suffix(".tmp")
-        tmp.write_text(json.dumps(idx, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(pad)
+        schrijf_json(map_van(gebruiker) / "index.json", idx)
+
+
+def nieuwe_opname(gebruiker, stuk_id, ext, audio):
+    """Bewaart de opname onder een vrije naam; twee in dezelfde seconde mogen elkaar niet overschrijven."""
+    m, t = map_van(gebruiker), time.time()
+    with _index_lock:
+        while any(m.glob(f"{(naam := f'{stuk_id}__' + time.strftime('%Y%m%d-%H%M%S', time.localtime(t)))}[.-]*")):
+            t += 1
+        bron = m / f"{naam}.{ext}"
+        bron.write_bytes(audio)
+    return naam, bron
 
 
 def tijd_van(naam):
@@ -224,10 +242,9 @@ def woord_oordeel(stuk_id, r, res):
             status, tekst = klank_oordeel(w, var)
             if tekst:
                 (info[i]["fouten"] if status == "fout" else info[i]["let_op"]).append(tekst)
-    for k in res.get("mfa", {}).get("keuze", []):
+    for i, k in keuzes_op_plek(verwacht, res):
         doel = doel_variant(k["woord"])
-        if k["gekozen"] != doel and k["woord"] in verwacht:
-            i = verwacht.index(k["woord"])
+        if k["gekozen"] != doel:
             uitleg = TOELICHTING.get((k["woord"], k["gekozen"]), k["gekozen"])
             info[i]["fouten"].append(f"klonk als {uitleg}; bedoeld: {TOELICHTING.get((k['woord'], doel), doel)}")
     uit, i = [], 0
@@ -283,7 +300,7 @@ def analyseer(gebruiker, naam):
            "woorden": woorden, "meldingen": meldingen_geluid(meta.get("geluid") or {}),
            "fouten": [v["fout"] for v in res.values() if isinstance(v, dict) and "fout" in v],
            "microfoon": meta.get("microfoon"), "resultaten": res, "sec": round(time.perf_counter() - t0, 1)}
-    (m / f"{naam}.json").write_text(json.dumps(uit, ensure_ascii=False), encoding="utf-8")
+    schrijf_json(m / f"{naam}.json", uit)
     zet_in_index(gebruiker, naam, {"stuk": stuk["id"], "klaar": True, "kop": kop, "soort": soort,
                                    "schaal": score.get("gelijkenis"), "tijd": tijd_van(naam)})
     print(f"[analyse] {gebruiker}/{naam}: {kop} ({score.get('gelijkenis')}) in {uit['sec']} s", flush=True)
@@ -327,7 +344,10 @@ class Wachtrij:
                 analyseer(gebruiker, naam)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
-                zet_in_index(gebruiker, naam, {"klaar": False, "fout": repr(e)})
+                try:
+                    zet_in_index(gebruiker, naam, {"klaar": False, "fout": repr(e)})
+                except OSError:      # bv. schijf vol; de wachtrij moet blijven lopen
+                    traceback.print_exc()
             finally:
                 with self.lock:
                     self.lijst.remove((gebruiker, naam))
@@ -459,7 +479,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._bestand(map_van(g) / m.group(1), "audio/wav")
         return self._stuur(404, {"fout": "niet gevonden"})
 
+    def _weiger(self, code, fout):
+        """Antwoord zonder de rest van het verzoek te lezen; de verbinding kan dan niet verder gebruikt worden."""
+        self.close_connection = True
+        return self._stuur(code, {"fout": fout}, extra={"Connection": "close"})
+
     def do_POST(self):
+        # Een andere website die in dezelfde browser openstaat, mag hier niets opslaan of opnieuw analyseren.
+        herkomst = self.headers.get("Origin")
+        if herkomst and urlparse(herkomst).netloc.lower() != self.headers.get("Host", "").lower():
+            return self._weiger(403, "verzoek van een andere website geweigerd")
         url = urlparse(self.path)
         q = parse_qs(url.query)
         g = q.get("gebruiker", [""])[0]
@@ -480,7 +509,12 @@ class Handler(BaseHTTPRequestHandler):
         stuk = TEKST.stuk(q.get("stuk", [""])[0])
         if not stuk:
             return self._stuur(400, {"fout": "onbekend oefenstuk"})
-        audio = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        lengte = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[0-9]+", lengte):
+            return self._weiger(411, "lengte van de opname ontbreekt")
+        if int(lengte) > MAX_OPNAME:
+            return self._weiger(413, "opname is te lang")
+        audio = self.rfile.read(int(lengte))
         if len(audio) < 1000:
             return self._stuur(400, {"fout": "opname is leeg"})
         try:
@@ -488,10 +522,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             microfoon = {}
         ext = EXT.get(self.headers.get("Content-Type", "").split(";")[0].strip(), "webm")
-        naam = f"{stuk['id']}__{time.strftime('%Y%m%d-%H%M%S')}"
+        naam, bron = nieuwe_opname(g, stuk["id"], ext, audio)
         m = map_van(g)
-        bron = m / f"{naam}.{ext}"
-        bron.write_bytes(audio)
         try:
             geluid = zet_om(bron, m / f"{naam}-16k.wav")   # 16 kHz mono; plof en brom eruit (ook mp4 van Safari)
         except Exception as e:  # noqa: BLE001
@@ -514,5 +546,6 @@ if __name__ == "__main__":
     TEKST.ververs()
     threading.Thread(target=WACHTRIJ.werk, daemon=True).start()
     WACHTRIJ.herstel()
-    print(f"Uitspraaktrainer op poort 8080 (gebruikers: {', '.join(GEBRUIKERS.values())})", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("POORT", 8080))), Handler)
+    print(f"Uitspraaktrainer op poort {server.server_port} (gebruikers: {', '.join(GEBRUIKERS.values())})", flush=True)
+    server.serve_forever()

@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: test/requirements.txt
+      - name: Lint
+        run: |
+          pip install ruff==0.17.8
+          ruff check
+      - name: Install
+        run: |
+          pip install -r test/requirements.txt
+          playwright install --with-deps chromium-headless-shell
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Test the server and the page
+        run: pytest -v
+
+  images:
+    # Without the model images: those are 10 GB and are built on the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the compose file and build the small images
+        working-directory: app
+        run: |
+          cp .env.voorbeeld .env
+          mkdir -p data/caddy data/caddy-config && chmod -R 777 data   # Caddy runs as uid 1000
+          docker compose --profile bijwerken config --quiet
+          docker compose build web importeer
+          docker compose run --rm --no-deps web python -c "import server"
+          docker compose run --rm --no-deps importeer python -c "import importeer"
+          docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile

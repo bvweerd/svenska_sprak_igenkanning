@@ -11,8 +11,20 @@ komen uit data/voorbeeld/<stuk>.json (gemaakt door de voorbeeldtaak).
 """
 from collections import Counter, defaultdict
 
-from gedeeld import (KLANK_MODELLEN, SCORE_KLANKEN, bewerkingen, doel_variant, klank, klank_oordeel,
-                          lees_ijking, lees_klank_varianten, normaliseer, ruwe_score, score_onderdelen, vergelijk)
+from gedeeld import (
+    KLANK_MODELLEN,
+    SCORE_KLANKEN,
+    bewerkingen,
+    doel_variant,
+    klank,
+    klank_oordeel,
+    lees_ijking,
+    lees_klank_varianten,
+    normaliseer,
+    ruwe_score,
+    score_onderdelen,
+    vergelijk,
+)
 
 
 def _eerste(w, f):
@@ -212,6 +224,19 @@ def max_tips_voor(n_woorden):
     return 2 if n_woorden <= 15 else 3 if n_woorden <= 40 else 4
 
 
+def keuzes_op_plek(verwacht, res):
+    """[(woordnummer, keuze van MFA)]. MFA geeft elk voorkomen van een doelwoord, op volgorde: staat 'hus' twee keer
+    in de tekst, dan hoort de tweede keuze bij het tweede 'hus'."""
+    uit, vanaf = [], defaultdict(int)
+    for k in res.get("mfa", {}).get("keuze", []):
+        woord = k["woord"]
+        if woord in verwacht[vanaf[woord]:]:
+            i = verwacht.index(woord, vanaf[woord])
+            vanaf[woord] = i + 1
+            uit.append((i, k))
+    return uit
+
+
 def kies_tips(stuk_id, r, res, toelichting, patronen=(), max_tips=None):
     """Tips op volgorde van betrouwbaarheid. Elke tip: titel, uitleg, woord (nummer van het getoonde woord, of
     None) en eventueel woorden (alle betrokken woorden). toelichting: {(woord, variant): uitleg} uit varianten.tsv."""
@@ -251,13 +276,13 @@ def kies_tips(stuk_id, r, res, toelichting, patronen=(), max_tips=None):
                      "woord": anders[0]["woord"], "woorden": [t["woord"] for t in anders], "bron": "verstaan"}]
 
     # 2. MFA: bij een doelwoord de verkeerde uitspraakvariant (bv. harde sk, lange a).
-    for k in res.get("mfa", {}).get("keuze", []):
+    for i, k in keuzes_op_plek(verwacht, res):
         doel = doel_variant(k["woord"])
-        if k["gekozen"] != doel and k["woord"] in verwacht:
+        if k["gekozen"] != doel:
             tips.append({"titel": f"Uitspraak van „{k['woord']}”",
                          "uitleg": f"Klonk als {toelichting.get((k['woord'], k['gekozen']), k['gekozen'])}; "
                                    f"bedoeld: {toelichting.get((k['woord'], doel), doel)}.",
-                         "woord": naar[verwacht.index(k["woord"])], "bron": "uitspraak"})
+                         "woord": naar[i], "bron": "uitspraak"})
 
     # 3. Klanktips: de categorie die in deze opname het vaakst voorkomt; terugkerende patronen gaan voor.
     var = lees_klank_varianten().get(SCORE_KLANKEN)

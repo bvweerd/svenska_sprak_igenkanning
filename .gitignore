@@ -8,3 +8,5 @@ werk/
 bronnen/
 opnames/
 resultaten/
+.pytest_cache/
+.ruff_cache/
