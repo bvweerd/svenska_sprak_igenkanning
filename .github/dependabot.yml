@@ -6,7 +6,21 @@ updates:
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: pip
-    directory: /test
+    directories: [/test, /app/web, /app/importer, /app/services/*]
     schedule: { interval: weekly }
     groups:
-      test: { patterns: ["*"] }
+      python: { patterns: ["*"] }
+    ignore:
+      # Does not work with faster-whisper 1.2.1, see app/services/whisper/requirements.txt.
+      - { dependency-name: av, versions: [">=19"] }
+  - package-ecosystem: docker
+    directories: [/app/web, /app/importer, /app/services/*]
+    schedule: { interval: weekly }
+    groups:
+      docker: { patterns: ["*"] }
+    ignore:
+      # No onnxruntime for Python 3.15 yet (December 2026).
+      - { dependency-name: python, versions: [">=3.15"] }
+  - package-ecosystem: docker-compose
+    directory: /app
+    schedule: { interval: weekly }

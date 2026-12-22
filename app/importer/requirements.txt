@@ -1,0 +1,2 @@
+num2words==0.5.14
+pyyaml==6.0.5

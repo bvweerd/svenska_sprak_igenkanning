@@ -34,8 +34,11 @@ jobs:
       - name: Install
         run: |
           pip install -r test/requirements.txt
-          playwright install --with-deps chromium-headless-shell
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          playwright install chromium-headless-shell
+          # ffmpeg from PyPI: the Ubuntu mirror regularly takes over ten minutes
+          pip install imageio-ffmpeg==0.8.2
+          mkdir -p ~/bin && ln -s "$(python -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())')" ~/bin/ffmpeg
+          echo ~/bin >> "$GITHUB_PATH"
       - name: Test the server and the page
         run: pytest -v
 

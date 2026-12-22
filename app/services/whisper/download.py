@@ -5,9 +5,13 @@ import sys
 
 from huggingface_hub import snapshot_download
 
+# Fixed revision: the calibration of the score belongs to exactly this model.
+REVISIONS = {"small": "3564d61a42fc210ceaa55a22a96dd64478959c78"}
+
 for size in sys.argv[1:]:
     snapshot_download(
         f"KBLab/kb-whisper-{size}",
+        revision=REVISIONS.get(size),
         local_dir=f"/models/kb-whisper-{size}",
         allow_patterns=[
             "model.bin",

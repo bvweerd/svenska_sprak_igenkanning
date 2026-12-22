@@ -21,7 +21,7 @@ x-texts-env: &texts-env
 
 services:
   caddy:
-    image: caddy:2.8.4-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     user: "1000:1000"
     ports: ["${HTTPS_POORT:-8443}:${HTTPS_POORT:-8443}"]
