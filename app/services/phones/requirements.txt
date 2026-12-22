@@ -4,5 +4,5 @@ huggingface-hub==2.8.0
 numpy==2.5.5
 phonemizer==3.6.0
 soundfile==0.14.0
-torch==2.16.0
+torch==2.16.0+cpu
 transformers==5.27.1
