@@ -1,0 +1,6 @@
+axe-playwright-python==0.1.10
+num2words==0.5.14
+playwright==1.66.1
+pytest==9.2.0
+pyyaml==6.0.5
+requests==2.34.2
