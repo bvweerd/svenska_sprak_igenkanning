@@ -1,9 +1,10 @@
 # Montreal Forced Aligner 3.x with the Swedish model and dictionary (swedish_mfa, CC BY 4.0).
 # MFA 3 uses a PostgreSQL server that refuses to run as root, hence a separate user.
-FROM condaforge/miniforge3:latest
-RUN conda create -y -p /env -c conda-forge montreal-forced-aligner=3.4.4 python=3.11 postgresql \
+FROM condaforge/miniforge3:26.9.4-2
+COPY services/mfa/requirements.txt /tmp/
+RUN conda create -y -p /env -c conda-forge montreal-forced-aligner=3.4.5 python=3.11 postgresql \
     && conda clean -afy \
-    && /env/bin/pip install --no-cache-dir praatio==6.2.0
+    && /env/bin/pip install --no-cache-dir -r /tmp/requirements.txt
 ENV PATH=/env/bin:$PATH \
     MFA_ROOT_DIR=/mfa
 # The base image already has a user with uid 1000 (ubuntu): remove it first.

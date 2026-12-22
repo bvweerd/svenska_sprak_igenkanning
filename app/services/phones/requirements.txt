@@ -1,0 +1,8 @@
+# CPU version of PyTorch, much smaller than the CUDA version.
+--extra-index-url https://download.pytorch.org/whl/cpu
+huggingface-hub==2.8.0
+numpy==2.5.5
+phonemizer==3.6.0
+soundfile==0.14.0
+torch==2.16.0
+transformers==5.27.1

@@ -1,0 +1,5 @@
+# av 19 dropped an argument that faster-whisper 1.2.1 uses.
+av==18.1.1
+faster-whisper==1.2.1
+huggingface-hub==2.8.0
+num2words==0.5.14
