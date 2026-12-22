@@ -1,2 +1,2 @@
-# Alles draait in Linux-containers: altijd LF, ook bij een checkout op Windows.
+# Everything runs in Linux containers: always LF, also in a checkout on Windows.
 * text=auto eol=lf

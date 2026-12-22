@@ -14,7 +14,9 @@ def test_recording_is_analysed_and_kept(trainer, models):
     assert [w["tekst"] for w in result["woorden"]] == TEXT.split()
     assert {w["status"] for w in result["woorden"]} == {"goed"}
     assert result["woorden"][1]["eigen"] == [0.1, 0.19]
-    assert [name for name, _ in models.requests] == ["whisper", "klanken", "mfa"], "one after the other, to spare the server"
+    assert [name for name, _ in models.requests] == ["whisper", "klanken", "mfa"], (
+        "one after the other, to spare the server"
+    )
     assert trainer.get(result["audio"]["eigen"]).content[:4] == b"RIFF"
 
     assert trainer.get("/api/anna/voortgang").json()["A-H01-huset-1"]["kop"] == "Uitstekend"
@@ -109,6 +111,7 @@ def test_other_website_cannot_send_anything(trainer):
 @pytest.mark.parametrize("length, code", [("-1", 411), ("abc", 411), ("", 411), (str(60 * 1024 * 1024), 413)])
 def test_wrong_length_is_refused(trainer, length, code):
     import http.client
+
     connection = http.client.HTTPConnection(trainer.url.removeprefix("http://"), timeout=5)
     connection.putrequest("POST", "/api/opname?gebruiker=anna&stuk=A-H01-huset-1")
     connection.putheader("Content-Length", length)
@@ -120,18 +123,32 @@ def test_no_audio_is_refused(trainer):
     url = "/api/opname?gebruiker=anna&stuk=A-H01-huset-1"
     assert trainer.post(url, data=b"x").status_code == 400
     assert trainer.post(url, data=b"x" * 5000, headers={"Content-Type": "audio/webm"}).status_code == 400
-    assert not [f for f in (trainer.data / "opnames/anna").glob("*") if f.name != "index.json"], "nothing is left behind"
+    assert not [f for f in (trainer.data / "opnames/anna").glob("*") if f.name != "index.json"], (
+        "nothing is left behind"
+    )
 
 
-@pytest.mark.parametrize("path", [
-    "/api/anna/audio/..%2F..%2Fx", "/api/anna/audio/index.json", "/api/nobody/voortgang",
-    "/server.py", "/certificaat/root.crt", "/api/voorbeeld/unknown", "/api/anna/analyse/A__20260101-000000"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/anna/audio/..%2F..%2Fx",
+        "/api/anna/audio/index.json",
+        "/api/nobody/voortgang",
+        "/server.py",
+        "/certificaat/root.crt",
+        "/api/voorbeeld/unknown",
+        "/api/anna/analyse/A__20260101-000000",
+    ],
+)
 def test_unknown_paths(trainer, path):
     assert trainer.get(path).status_code == 404
 
 
 def test_status(trainer):
     status = trainer.get("/api/status").json()
-    assert status == {"analyses": {"whisper": True, "klanken": True, "mfa": True},
-                      "voorbeeld": {"klaar": 0, "totaal": 4}, "wachtrij": 0}
+    assert status == {
+        "analyses": {"whisper": True, "klanken": True, "mfa": True},
+        "voorbeeld": {"klaar": 0, "totaal": 4},
+        "wachtrij": 0,
+    }
     assert re.search("Certificaat downloaden", trainer.get("/certificaat").text)

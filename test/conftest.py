@@ -17,9 +17,9 @@ import pytest
 import requests
 
 APP = Path(__file__).parent.parent / "app"
-CALIBRATION = APP / "ijking"
-os.environ.setdefault("IJKING", str(CALIBRATION / "score_ijking.json"))
-os.environ.setdefault("KLANK_VARIANTEN", str(CALIBRATION / "klank_varianten.json"))
+CALIBRATION = APP / "calibration"
+os.environ.setdefault("IJKING", str(CALIBRATION / "score_calibration.json"))
+os.environ.setdefault("KLANK_VARIANTEN", str(CALIBRATION / "phone_variants.json"))
 
 TEXT = "Hej! Mitt hus är stort. Ditt hus är litet."
 
@@ -28,14 +28,38 @@ def piece(piece_id, text):
     return {"id": piece_id, "tekst": text}
 
 
-TEXTS = {"teksten": [
-    {"site": "A", "hoofdstuk": 1, "niveau": "A1", "thema": "Kennismaken", "id": "A-H01-huset", "soort": "lezen",
-     "soort_naam": "Leestekst", "titel": "Huset", "titel_nl": "Lezen",
-     "stukken": [piece("A-H01-huset-1", TEXT), piece("A-H01-huset-2", "Jag heter Fleur."), piece("A-H01-huset-3", "Tack!")]},
-    {"site": "B", "hoofdstuk": 2, "niveau": "B1", "thema": "Arbete", "id": "B-H02-jobb", "soort": "dialoog",
-     "soort_naam": "Dialoog", "titel": "Jobbet", "titel_nl": "Lees de dialoog",
-     "stukken": [piece("B-H02-jobb-1", "Vad jobbar du med?")]},
-]}
+TEXTS = {
+    "teksten": [
+        {
+            "site": "A",
+            "hoofdstuk": 1,
+            "niveau": "A1",
+            "thema": "Kennismaken",
+            "id": "A-H01-huset",
+            "soort": "lezen",
+            "soort_naam": "Leestekst",
+            "titel": "Huset",
+            "titel_nl": "Lezen",
+            "stukken": [
+                piece("A-H01-huset-1", TEXT),
+                piece("A-H01-huset-2", "Jag heter Fleur."),
+                piece("A-H01-huset-3", "Tack!"),
+            ],
+        },
+        {
+            "site": "B",
+            "hoofdstuk": 2,
+            "niveau": "B1",
+            "thema": "Arbete",
+            "id": "B-H02-jobb",
+            "soort": "dialoog",
+            "soort_naam": "Dialoog",
+            "titel": "Jobbet",
+            "titel_nl": "Lees de dialoog",
+            "stukken": [piece("B-H02-jobb-1", "Vad jobbar du med?")],
+        },
+    ]
+}
 
 
 def wait_until(condition, seconds=15):
@@ -50,8 +74,12 @@ def wait_until(condition, seconds=15):
 def write_wav(path, seconds=1.0, rate=16000):
     with wave.open(str(path), "wb") as w:
         w.setparams((1, 2, rate, 0, "NONE", ""))
-        w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * 300 * i / rate)))
-                               for i in range(int(seconds * rate))))
+        w.writeframes(
+            b"".join(
+                struct.pack("<h", int(9000 * math.sin(2 * math.pi * 300 * i / rate)))
+                for i in range(int(seconds * rate))
+            )
+        )
     return path
 
 
@@ -82,12 +110,18 @@ class Models:
         if name == "whisper":
             heard = self.heard or request["tekst"]
             wrong = sum(a != b for a, b in zip(heard.split(), request["tekst"].split(), strict=False))
-            return {"herkend": heard, "wer_verwacht": wrong / len(words), "woorden": " ".join(f"{w}:0.95" for w in heard.split())}
+            return {
+                "herkend": heard,
+                "wer_verwacht": wrong / len(words),
+                "woorden": " ".join(f"{w}:0.95" for w in heard.split()),
+            }
         if name == "klanken":
             result = [phones(w, i in self.wrong_phones) for i, w in enumerate(words)]
             return {m: {"per": 0.2, "per_woord": result} for m in ("xlsr300m-sv", "xlsr53-espeak")}
-        return {"woorden": [{"woord": w, "start": i * 0.1, "duur_ms": 90, "klanken": ""} for i, w in enumerate(words)],
-                "keuze": self.choices}
+        return {
+            "woorden": [{"woord": w, "start": i * 0.1, "duur_ms": 90, "klanken": ""} for i, w in enumerate(words)],
+            "keuze": self.choices,
+        }
 
     def _serve(self, name):
         models = self
@@ -130,19 +164,31 @@ class Trainer:
         # The image has all files in one directory
         self.code = directory / "code"
         self.code.mkdir()
-        for file in (APP / "common/gedeeld.py", APP / "diensten/mfa/varianten.tsv", *(APP / "web").glob("*.*")):
+        for file in (APP / "common/shared.py", APP / "services/mfa/variants.tsv", *(APP / "web").glob("*.*")):
             shutil.copy(file, self.code)
         self.log = directory / "log.txt"
         self.process = None
 
     def start(self):
-        environment = {**os.environ, **self.models.environment(), "DATA": str(self.data), "TEKSTEN": str(self.texts),
-                       "GEBRUIKERS": "Anna,Björn", "POORT": "0", "CADDY_ROOT": str(self.data / "root.crt")}
+        environment = {
+            **os.environ,
+            **self.models.environment(),
+            "DATA": str(self.data),
+            "TEKSTEN": str(self.texts),
+            "GEBRUIKERS": "Anna,Björn",
+            "POORT": "0",
+            "CADDY_ROOT": str(self.data / "root.crt"),
+        }
         with open(self.log, "w") as log:
-            self.process = subprocess.Popen([sys.executable, "-u", "server.py"], cwd=self.code, env=environment,
-                                            stdout=log, stderr=subprocess.STDOUT)
-        line = wait_until(lambda: next((x for x in self.log.read_text().splitlines() if " op poort " in x), None))
-        self.url = "http://127.0.0.1:" + line.split(" op poort ")[1].split()[0]
+            self.process = subprocess.Popen(
+                [sys.executable, "-u", "server.py"],
+                cwd=self.code,
+                env=environment,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        line = wait_until(lambda: next((x for x in self.log.read_text().splitlines() if " on port " in x), None))
+        self.url = "http://127.0.0.1:" + line.split(" on port ")[1].split()[0]
         return self
 
     def stop(self):
@@ -157,13 +203,18 @@ class Trainer:
 
     def record(self, piece_id="A-H01-huset-1", user="anna", seconds=1.0, **kwargs):
         audio = write_wav(self.data.parent / "in.wav", seconds).read_bytes()
-        return self.post(f"/api/opname?gebruiker={user}&stuk={piece_id}", data=audio,
-                         headers={"Content-Type": "audio/wav", **kwargs.pop("headers", {})}, **kwargs)
+        return self.post(
+            f"/api/opname?gebruiker={user}&stuk={piece_id}",
+            data=audio,
+            headers={"Content-Type": "audio/wav", **kwargs.pop("headers", {})},
+            **kwargs,
+        )
 
     def result(self, name, user="anna"):
         def finished():
             answer = self.get(f"/api/{user}/analyse/{name}").json()
             return answer if answer["status"] in ("klaar", "mislukt") else None
+
         return wait_until(finished)
 
 

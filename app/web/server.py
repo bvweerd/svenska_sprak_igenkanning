@@ -1,11 +1,13 @@
-"""Uitspraaktrainer Zweeds (productieversie): oefenstukken van de A- en B-site voorlezen, opnemen en feedback.
+"""Swedish pronunciation trainer: read practice pieces aloud, record them and get feedback.
 
-- Teksten: app/teksten/teksten.json (in git; gemaakt door app/importeer), in de container /teksten.
-- Voorbeeldstem: data/voorbeeld/<stuk>.wav + .json met woordtijden (app/voorbeeld, een achtergrondtaak).
-- Opnames per gebruiker: data/opnames/<gebruiker>/<stuk>__<stempel>.{webm|m4a|…} (origineel), -16k.wav
-  (schoongemaakt), .meta.json (tekst, microfoon) en .json (analyse); index.json houdt per opname het oordeel bij.
-- Eén wachtrij, één analyse tegelijk, de drie analyses na elkaar: zo blijft de lichte server bruikbaar.
+- Texts: teksten/teksten.json (in git, made by importer/), /teksten in the container.
+- Example voice: data/voorbeeld/<piece>.wav + .json with word times (example/, a background task).
+- Recordings per user: data/opnames/<user>/<piece>__<timestamp>.{webm|m4a|…} (original), -16k.wav (cleaned),
+  .meta.json (text, microphone) and .json (analysis); index.json has the verdict per recording.
+- One queue, one analysis at a time, the three analyses one after the other: that keeps a light server usable.
+Keys in stored files and in the HTTP API are Dutch: existing recordings and the page depend on them.
 """
+
 import json
 import os
 import queue
@@ -18,114 +20,129 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from coach import eindoordeel, keuzes_op_plek, kies_tips, niets_gehoord, patronen, score_van, woordtijden, zet_namen
-from gedeeld import SCORE_KLANKEN, bewerkingen, doel_variant, klank_oordeel, lees_klank_varianten, normaliseer, zet_om
+from coach import choices_by_position, choose_tips, nothing_heard, patterns, score_of, set_names, verdict, word_times
+from shared import SCORE_PHONES, convert, edit_operations, judge_phones, normalise, read_phone_variants, target_variant
 
 DATA = Path(os.environ.get("DATA", "/data"))
-TEKSTEN = Path(os.environ.get("TEKSTEN", "/teksten/teksten.json"))
-OPNAMES = DATA / "opnames"
-VOORBEELD = DATA / "voorbeeld"
+TEXTS_FILE = Path(os.environ.get("TEKSTEN", "/teksten/teksten.json"))
+RECORDINGS = DATA / "opnames"
+EXAMPLES = DATA / "voorbeeld"
 CADDY_ROOT = Path(os.environ.get("CADDY_ROOT", "/caddy/caddy/pki/authorities/local/root.crt"))
-HIER = Path(__file__).parent
-API = {  # volgorde = volgorde van analyseren
+HERE = Path(__file__).parent
+API = {  # in the order of the analysis
     "whisper": os.environ.get("WHISPER_API", "http://whisper-api:8001"),
     "klanken": os.environ.get("KLANKEN_API", "http://klanken-api:8002"),
     "mfa": os.environ.get("MFA_API", "http://mfa-api:8003"),
 }
-EXT = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3",
-       "audio/wav": "wav", "audio/x-wav": "wav", "audio/aac": "aac"}
-NAAM = re.compile(r"[A-Za-z0-9-]+__\d{8}-\d{6}")
-MAX_OPNAME = 50 * 1024 * 1024      # zoals max_size in de Caddyfile
-PATROON_STUKKEN = 30      # patronen over de laatste opname van zoveel recent geoefende stukken
+EXT = {
+    "audio/webm": "webm",
+    "audio/ogg": "ogg",
+    "audio/mp4": "m4a",
+    "audio/x-m4a": "m4a",
+    "audio/mpeg": "mp3",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/aac": "aac",
+}
+NAME = re.compile(r"[A-Za-z0-9-]+__\d{8}-\d{6}")
+MAX_RECORDING = 50 * 1024 * 1024  # the same as max_size in the Caddyfile
+PATTERN_PIECES = 30  # patterns over the latest recording of this many recently practised pieces
 
 
 def slug(t):
     import unicodedata
+
     t = unicodedata.normalize("NFKD", t.lower())
     return re.sub(r"[^a-z0-9]+", "-", "".join(c for c in t if not unicodedata.combining(c))).strip("-")
 
 
-GEBRUIKERS = {slug(n): n.strip() for n in os.environ.get("GEBRUIKERS", "Gebruiker 1,Gebruiker 2").split(",") if n.strip()}
+USERS = {slug(n): n.strip() for n in os.environ.get("GEBRUIKERS", "Gebruiker 1,Gebruiker 2").split(",") if n.strip()}
 
 
-def lees_toelichting():
-    uit = {}
-    for regel in (HIER / "varianten.tsv").read_text(encoding="utf-8").splitlines():
-        if regel.strip() and not regel.startswith("#"):
-            d = regel.split("\t")
-            uit[(d[0], d[1])] = d[3] if len(d) > 3 else d[2]
-    return uit
+def read_explanations():
+    result = {}
+    for line in (HERE / "variants.tsv").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            d = line.split("\t")
+            result[(d[0], d[1])] = d[3] if len(d) > 3 else d[2]
+    return result
 
 
-TOELICHTING = lees_toelichting()
+EXPLANATIONS = read_explanations()
 
 
-# ---------- teksten (opnieuw ingelezen als de import draaide) ----------
+# ---------- texts (read again when the import ran) ----------
 
-class Teksten:
+
+class Texts:
     def __init__(self):
-        self.mtime, self.data, self.stukken, self.lock = None, {"teksten": []}, {}, threading.Lock()
+        self.mtime, self.data, self.pieces, self.lock = None, {"teksten": []}, {}, threading.Lock()
 
-    def ververs(self):
+    def refresh(self):
         with self.lock:
             try:
-                m = TEKSTEN.stat().st_mtime
+                m = TEXTS_FILE.stat().st_mtime
             except OSError:
                 return
             if m == self.mtime:
                 return
             try:
-                data = json.loads(TEKSTEN.read_text(encoding="utf-8"))
-                stukken = {s["id"]: dict(s, tekst_id=t["id"], nr=i + 1, van=len(t["stukken"]))
-                           for t in data["teksten"] for i, s in enumerate(t["stukken"])}
+                data = json.loads(TEXTS_FILE.read_text(encoding="utf-8"))
+                pieces = {
+                    s["id"]: dict(s, tekst_id=t["id"], nr=i + 1, van=len(t["stukken"]))
+                    for t in data["teksten"]
+                    for i, s in enumerate(t["stukken"])
+                }
             except (OSError, ValueError, KeyError, TypeError):
-                # Bijvoorbeeld midden in een 'git pull': verder met de oude teksten, straks nog eens proberen.
+                # For example halfway a 'git pull': continue with the old texts and try again later.
                 traceback.print_exc()
                 return
-            self.data, self.stukken, self.mtime = data, stukken, m
-            zet_namen(s["tekst"] for s in stukken.values())
+            self.data, self.pieces, self.mtime = data, pieces, m
+            set_names(s["tekst"] for s in pieces.values())
 
-    def stuk(self, stuk_id):
-        self.ververs()
-        return self.stukken.get(stuk_id)
-
-
-TEKST = Teksten()
+    def piece(self, piece_id):
+        self.refresh()
+        return self.pieces.get(piece_id)
 
 
-def rij(stuk):
-    return {"id": stuk["id"], "zweeds": stuk["tekst"]}
+TEXTS = Texts()
 
 
-# ---------- voorbeeldstem ----------
+def row(piece):
+    return {"id": piece["id"], "zweeds": piece["tekst"]}
 
-def voorbeeld(stuk):
-    """(wav, woordtijden) van de voorbeeldstem, als die bij de huidige tekst hoort; anders (None, [])."""
-    j, w = VOORBEELD / f"{stuk['id']}.json", VOORBEELD / f"{stuk['id']}.wav"
+
+# ---------- example voice ----------
+
+
+def example(piece):
+    """(wav, word times) of the example voice when it belongs to the current text; otherwise (None, [])."""
+    j, w = EXAMPLES / f"{piece['id']}.json", EXAMPLES / f"{piece['id']}.wav"
     try:
         d = json.loads(j.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, []
-    if d.get("tekst") != stuk["tekst"] or not w.exists():
+    if d.get("tekst") != piece["tekst"] or not w.exists():
         return None, []
-    return w, [tuple(x) for x in d.get("woorden") or [] if x[2] not in ("", "<eps>", "<unk>")]   # <eps> = pauze
+    return w, [tuple(x) for x in d.get("woorden") or [] if x[2] not in ("", "<eps>", "<unk>")]  # <eps> = pause
 
 
-_voortgang_vb = {"t": 0, "uit": None}
+_example_progress = {"t": 0, "uit": None}
 
 
-def voorbeeld_voortgang():
-    if time.time() - _voortgang_vb["t"] > 60:
-        TEKST.ververs()
-        klaar = sum(voorbeeld(s)[0] is not None for s in TEKST.stukken.values())
-        _voortgang_vb.update(t=time.time(), uit={"klaar": klaar, "totaal": len(TEKST.stukken)})
-    return _voortgang_vb["uit"]
+def example_progress():
+    if time.time() - _example_progress["t"] > 60:
+        TEXTS.refresh()
+        finished = sum(example(s)[0] is not None for s in TEXTS.pieces.values())
+        _example_progress.update(t=time.time(), uit={"klaar": finished, "totaal": len(TEXTS.pieces)})
+    return _example_progress["uit"]
 
 
-# ---------- opslag per gebruiker ----------
+# ---------- storage per user ----------
 
-def map_van(gebruiker):
-    m = OPNAMES / gebruiker
+
+def folder_of(user):
+    m = RECORDINGS / user
     m.mkdir(parents=True, exist_ok=True)
     return m
 
@@ -133,243 +150,278 @@ def map_van(gebruiker):
 _index_lock = threading.Lock()
 
 
-def lees_index(gebruiker):
+def read_index(user):
     try:
-        return json.loads((map_van(gebruiker) / "index.json").read_text(encoding="utf-8"))
+        return json.loads((folder_of(user) / "index.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def schrijf_json(pad, data):
-    """In één keer vervangen: wie intussen leest, ziet het oude of het nieuwe bestand, nooit een half."""
-    tmp = pad.with_suffix(".tmp")
+def write_json(path, data):
+    """Replaces in one step: a reader sees the old or the new file, never half of one."""
+    tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(pad)
+    tmp.replace(path)
 
 
-def zet_in_index(gebruiker, naam, waarden, vervang=False):
-    """Werkt het oordeel van een opname in index.json bij; vervang=True gooit de oude velden weg."""
+def update_index(user, name, values, replace_all=False):
+    """Updates the verdict of a recording in index.json; replace_all=True drops the old fields."""
     with _index_lock:
-        idx = lees_index(gebruiker)
-        idx[naam] = dict(waarden) if vervang else dict(idx.get(naam, {}), **waarden)
-        schrijf_json(map_van(gebruiker) / "index.json", idx)
+        idx = read_index(user)
+        idx[name] = dict(values) if replace_all else dict(idx.get(name, {}), **values)
+        write_json(folder_of(user) / "index.json", idx)
 
 
-def nieuwe_opname(gebruiker, stuk_id, ext, audio):
-    """Bewaart de opname onder een vrije naam; twee in dezelfde seconde mogen elkaar niet overschrijven."""
-    m, t = map_van(gebruiker), time.time()
+def new_recording(user, piece_id, ext, audio):
+    """Stores the recording under a free name; two in the same second must not overwrite each other."""
+    m, t = folder_of(user), time.time()
     with _index_lock:
-        while any(m.glob(f"{(naam := f'{stuk_id}__' + time.strftime('%Y%m%d-%H%M%S', time.localtime(t)))}[.-]*")):
+        while any(m.glob(f"{(name := f'{piece_id}__' + time.strftime('%Y%m%d-%H%M%S', time.localtime(t)))}[.-]*")):
             t += 1
-        bron = m / f"{naam}.{ext}"
-        bron.write_bytes(audio)
-    return naam, bron
+        source = m / f"{name}.{ext}"
+        source.write_bytes(audio)
+    return name, source
 
 
-def tijd_van(naam):
-    s = naam.split("__")[1]
+def time_of(name):
+    s = name.split("__")[1]
     return f"{s[6:8]}-{s[4:6]}-{s[:4]} {s[9:11]}:{s[11:13]}"
 
 
-def recente_analyses(gebruiker):
-    """De resultaten van de laatste opname van de recentst geoefende stukken (voor de patronen)."""
-    idx = lees_index(gebruiker)
-    laatste = {}
-    for naam in sorted(idx):
-        if idx[naam].get("klaar"):
-            laatste[idx[naam]["stuk"]] = naam
-    uit = []
-    # Op tijd (het deel na '__'), niet op naam: anders tellen de alfabetisch laatste stukken in plaats van de recente.
-    for naam in sorted(laatste.values(), key=lambda n: n.split("__")[1])[-PATROON_STUKKEN:]:
+def recent_analyses(user):
+    """The results of the latest recording of the most recently practised pieces (for the patterns)."""
+    idx = read_index(user)
+    latest = {}
+    for name in sorted(idx):
+        if idx[name].get("klaar"):
+            latest[idx[name]["stuk"]] = name
+    result = []
+    # By time (the part after '__'), not by name, or the alphabetically last pieces would count instead of the recent.
+    for name in sorted(latest.values(), key=lambda n: n.split("__")[1])[-PATTERN_PIECES:]:
         try:
-            uit.append(json.loads((map_van(gebruiker) / f"{naam}.json").read_text(encoding="utf-8"))["resultaten"])
+            result.append(json.loads((folder_of(user) / f"{name}.json").read_text(encoding="utf-8"))["resultaten"])
         except (OSError, ValueError, KeyError):
             pass
-    return uit
+    return result
 
 
-# ---------- analyse ----------
+# ---------- analysis ----------
 
-def vraag(naam, wav, stuk):
-    data = json.dumps({"wav": str(wav), "id": stuk["id"], "tekst": stuk["tekst"]}).encode()
-    req = urllib.request.Request(API[naam], data=data, headers={"Content-Type": "application/json"})
+
+def ask(name, wav, piece):
+    data = json.dumps({"wav": str(wav), "id": piece["id"], "tekst": piece["tekst"]}).encode()
+    req = urllib.request.Request(API[name], data=data, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=1800) as resp:
             return json.load(resp)
     except Exception as e:  # noqa: BLE001
-        return {"fout": f"{naam}: {e}"}
+        return {"fout": f"{name}: {e}"}
 
 
-def woord_oordeel(stuk_id, r, res):
-    """Per woord: goed / let op / fout, met uitleg (Whisper, klankherkenner, MFA). Zoals in de proef."""
-    weergave = r["zweeds"].split()
-    norm = [normaliseer(w).split() for w in weergave]
-    verwacht = [w for ws in norm for w in ws]
-    info = [{"fouten": [], "let_op": []} for _ in verwacht]
+def judge_words(piece_id, r, res):
+    """Per word goed / let_op / fout with an explanation (Whisper, phone recogniser, MFA), as in the pilot."""
+    shown = r["zweeds"].split()
+    normal_words = [normalise(w).split() for w in shown]
+    expected = [w for ws in normal_words for w in ws]
+    info = [{"fouten": [], "let_op": []} for _ in expected]
     wh = res.get("whisper", {})
     if "herkend" in wh:
-        herkend = normaliseer(wh["herkend"]).split()
-        zeker = []
-        for stuk in str(wh.get("woorden", "")).split():
-            tekst, _, p = stuk.rpartition(":")
-            zeker += [float(p)] * len(normaliseer(tekst).split())
-        if len(zeker) != len(herkend):
-            zeker = [None] * len(herkend)
-        _, ops = bewerkingen(verwacht, herkend)
+        recognised = normalise(wh["herkend"]).split()
+        confidence = []
+        for piece in str(wh.get("woorden", "")).split():
+            text, _, p = piece.rpartition(":")
+            confidence += [float(p)] * len(normalise(text).split())
+        if len(confidence) != len(recognised):
+            confidence = [None] * len(recognised)
+        _, ops = edit_operations(expected, recognised)
         i = j = 0
-        for soort, a, b in ops:
-            if soort == "I":
+        for kind, a, b in ops:
+            if kind == "I":
                 if i < len(info):
                     info[i]["let_op"].append(f"daarvoor hoorde Whisper nog „{b}”")
                 j += 1
                 continue
-            if soort == "=":
-                p = zeker[j]
+            if kind == "=":
+                p = confidence[j]
                 if p is not None and p < 0.5:
                     info[i]["let_op"].append(f"Whisper twijfelde (zekerheid {round(100 * p)}%)")
-            elif soort == "S":
+            elif kind == "S":
                 info[i]["fouten"].append(f"Whisper verstond „{b}”")
             else:
                 info[i]["fouten"].append("Whisper hoorde dit woord niet")
             i += 1
-            j += soort != "D"
-    var = lees_klank_varianten().get(SCORE_KLANKEN)
-    pw = res.get("klanken", {}).get(SCORE_KLANKEN, {}).get("per_woord") or []
-    if len(pw) == len(verwacht):
-        for i, w in enumerate(pw):
+            j += kind != "D"
+    variants = read_phone_variants().get(SCORE_PHONES)
+    words_sv = res.get("klanken", {}).get(SCORE_PHONES, {}).get("per_woord") or []
+    if len(words_sv) == len(expected):
+        for i, w in enumerate(words_sv):
             if w["score"] is None or not w["fouten"]:
                 continue
-            status, tekst = klank_oordeel(w, var)
-            if tekst:
-                (info[i]["fouten"] if status == "fout" else info[i]["let_op"]).append(tekst)
-    for i, k in keuzes_op_plek(verwacht, res):
-        doel = doel_variant(k["woord"])
-        if k["gekozen"] != doel:
-            uitleg = TOELICHTING.get((k["woord"], k["gekozen"]), k["gekozen"])
-            info[i]["fouten"].append(f"klonk als {uitleg}; bedoeld: {TOELICHTING.get((k['woord'], doel), doel)}")
-    uit, i = [], 0
-    for tekst, ws in zip(weergave, norm):
-        delen = info[i:i + len(ws)]
+            status, text = judge_phones(w, variants)
+            if text:
+                (info[i]["fouten"] if status == "fout" else info[i]["let_op"]).append(text)
+    for i, k in choices_by_position(expected, res):
+        target = target_variant(k["woord"])
+        if k["gekozen"] != target:
+            explanation = EXPLANATIONS.get((k["woord"], k["gekozen"]), k["gekozen"])
+            info[i]["fouten"].append(
+                f"klonk als {explanation}; bedoeld: {EXPLANATIONS.get((k['woord'], target), target)}"
+            )
+    result, i = [], 0
+    for text, ws in zip(shown, normal_words):
+        parts = info[i : i + len(ws)]
         i += len(ws)
-        fouten = [x for d in delen for x in d["fouten"]]
-        let_op = [x for d in delen for x in d["let_op"]]
-        uit.append({"tekst": tekst, "status": "fout" if fouten else "let_op" if let_op else "goed",
-                    "uitleg": fouten + let_op})
-    return uit
+        errors = [x for d in parts for x in d["fouten"]]
+        attention = [x for d in parts for x in d["let_op"]]
+        result.append(
+            {
+                "tekst": text,
+                "status": "fout" if errors else "let_op" if attention else "goed",
+                "uitleg": errors + attention,
+            }
+        )
+    return result
 
 
-def meldingen_geluid(geluid):
-    uit = []
-    if geluid.get("zacht"):
-        uit.append("De opname is erg zacht: spreek wat luider of zet de microfoon harder.")
-    if geluid.get("veel_brom"):
-        uit.append(f"Veel laag bromgeluid in de opname ({geluid['brom_db']} dB, je stem {geluid['spraak_db']} dB): "
-                   "dat maakt de analyse onbetrouwbaar. Houd de microfoon iets opzij van je mond en zet "
-                   "ventilatoren uit.")
-    return uit
+def sound_messages(sound):
+    result = []
+    if sound.get("zacht"):
+        result.append("De opname is erg zacht: spreek wat luider of zet de microfoon harder.")
+    if sound.get("veel_brom"):
+        result.append(
+            f"Veel laag bromgeluid in de opname ({sound['brom_db']} dB, je stem {sound['spraak_db']} dB): "
+            "dat maakt de analyse onbetrouwbaar. Houd de microfoon iets opzij van je mond en zet "
+            "ventilatoren uit."
+        )
+    return result
 
 
-def analyseer(gebruiker, naam):
-    """Analyseert een opname (de drie API's na elkaar) en bewaart <naam>.json en het oordeel in de index."""
-    m = map_van(gebruiker)
-    meta = json.loads((m / f"{naam}.meta.json").read_text(encoding="utf-8"))
-    stuk = {"id": meta["stuk"], "tekst": meta["tekst"]}
-    wav = m / f"{naam}-16k.wav"
+def analyse(user, name):
+    """Analyses a recording (the three APIs one after the other); stores <name>.json and the verdict in the index."""
+    m = folder_of(user)
+    meta = json.loads((m / f"{name}.meta.json").read_text(encoding="utf-8"))
+    piece = {"id": meta["stuk"], "tekst": meta["tekst"]}
+    wav = m / f"{name}-16k.wav"
     t0 = time.perf_counter()
     res = {}
     for api in API:
-        WACHTRIJ.bezig = {"gebruiker": gebruiker, "naam": naam, "stap": api}
-        res[api] = vraag(api, wav, stuk)
-    r = rij(stuk)
-    score = score_van(stuk["id"], res)
+        QUEUE.current = {"gebruiker": user, "naam": name, "stap": api}
+        res[api] = ask(api, wav, piece)
+    r = row(piece)
+    score = score_of(piece["id"], res)
     wh = res.get("whisper", {})
     try:
-        woorden = woord_oordeel(stuk["id"], r, res)
-    except Exception:  # noqa: BLE001 — per woord is extra
+        words = judge_words(piece["id"], r, res)
+    except Exception:  # noqa: BLE001 — the details per word are an extra
         traceback.print_exc()
-        woorden = []
+        words = []
     try:
-        tips = [] if niets_gehoord(wh, meta.get("geluid")) else \
-            kies_tips(stuk["id"], r, res, TOELICHTING, patronen(recente_analyses(gebruiker)))
+        tips = (
+            []
+            if nothing_heard(wh, meta.get("geluid"))
+            else choose_tips(piece["id"], r, res, EXPLANATIONS, patterns(recent_analyses(user)))
+        )
     except Exception:  # noqa: BLE001
         traceback.print_exc()
         tips = []
-    kop, zin, soort = eindoordeel(score, wh if "fout" not in wh else None, tips, meta.get("geluid"))
-    uit = {"naam": naam, "stuk": stuk["id"], "tekst": stuk["tekst"], "tijd": tijd_van(naam),
-           "eindoordeel": {"kop": kop, "zin": zin, "soort": soort}, "tips": tips, "score": score,
-           "woorden": woorden, "meldingen": meldingen_geluid(meta.get("geluid") or {}),
-           "fouten": [v["fout"] for v in res.values() if isinstance(v, dict) and "fout" in v],
-           "microfoon": meta.get("microfoon"), "resultaten": res, "sec": round(time.perf_counter() - t0, 1)}
-    schrijf_json(m / f"{naam}.json", uit)
-    zet_in_index(gebruiker, naam, {"stuk": stuk["id"], "klaar": True, "kop": kop, "soort": soort,
-                                   "schaal": score.get("gelijkenis"), "tijd": tijd_van(naam)})
-    print(f"[analyse] {gebruiker}/{naam}: {kop} ({score.get('gelijkenis')}) in {uit['sec']} s", flush=True)
+    heading, sentence, kind = verdict(score, wh if "fout" not in wh else None, tips, meta.get("geluid"))
+    result = {
+        "naam": name,
+        "stuk": piece["id"],
+        "tekst": piece["tekst"],
+        "tijd": time_of(name),
+        "eindoordeel": {"kop": heading, "zin": sentence, "soort": kind},
+        "tips": tips,
+        "score": score,
+        "woorden": words,
+        "meldingen": sound_messages(meta.get("geluid") or {}),
+        "fouten": [v["fout"] for v in res.values() if isinstance(v, dict) and "fout" in v],
+        "microfoon": meta.get("microfoon"),
+        "resultaten": res,
+        "sec": round(time.perf_counter() - t0, 1),
+    }
+    write_json(m / f"{name}.json", result)
+    update_index(
+        user,
+        name,
+        {
+            "stuk": piece["id"],
+            "klaar": True,
+            "kop": heading,
+            "soort": kind,
+            "schaal": score.get("gelijkenis"),
+            "tijd": time_of(name),
+        },
+    )
+    print(f"[analysis] {user}/{name}: {heading} ({score.get('gelijkenis')}) in {result['sec']} s", flush=True)
 
 
-def met_audio(gebruiker, d):
-    """Een bewaarde analyse, aangevuld met de woordtijden van het voorbeeld (dat kan later gemaakt zijn) en de
-    adressen van de audio."""
-    stuk = {"id": d["stuk"], "tekst": d["tekst"]}
-    huidig = TEKST.stuk(d["stuk"])
-    wav_vb, tijden_vb = voorbeeld(huidig) if huidig and huidig["tekst"] == d["tekst"] else (None, [])
-    tijden = woordtijden(rij(stuk), d.get("resultaten", {}), tijden_vb)
-    if len(tijden) == len(d.get("woorden") or []):
-        d["woorden"] = [dict(w, **t) for w, t in zip(d["woorden"], tijden)]
-    d["audio"] = {"eigen": f"/api/{gebruiker}/audio/{d['naam']}-16k.wav",
-                  "voorbeeld": f"/api/voorbeeld/{d['stuk']}" if wav_vb else None}
-    d.pop("resultaten", None)       # groot, en de pagina heeft het niet nodig
+def with_audio(user, d):
+    """A stored analysis, completed with the word times of the example (which may be made later) and the addresses
+    of the audio."""
+    piece = {"id": d["stuk"], "tekst": d["tekst"]}
+    present = TEXTS.piece(d["stuk"])
+    example_wav, example_times = example(present) if present and present["tekst"] == d["tekst"] else (None, [])
+    times = word_times(row(piece), d.get("resultaten", {}), example_times)
+    if len(times) == len(d.get("woorden") or []):
+        d["woorden"] = [dict(w, **t) for w, t in zip(d["woorden"], times)]
+    d["audio"] = {
+        "eigen": f"/api/{user}/audio/{d['naam']}-16k.wav",
+        "voorbeeld": f"/api/voorbeeld/{d['stuk']}" if example_wav else None,
+    }
+    d.pop("resultaten", None)  # large, and the page does not need it
     return d
 
 
-class Wachtrij:
-    """Eén analyse tegelijk. Na een herstart gaan opnames zonder analyse vanzelf weer in de rij."""
+class AnalysisQueue:
+    """One analysis at a time. After a restart, recordings without analysis are queued again."""
 
     def __init__(self):
-        self.q, self.lijst, self.bezig, self.lock = queue.Queue(), [], None, threading.Lock()
+        self.q, self.pending, self.current, self.lock = queue.Queue(), [], None, threading.Lock()
 
-    def zet(self, gebruiker, naam):
+    def add(self, user, name):
         with self.lock:
-            if (gebruiker, naam) not in self.lijst:
-                self.lijst.append((gebruiker, naam))
-                self.q.put((gebruiker, naam))
+            if (user, name) not in self.pending:
+                self.pending.append((user, name))
+                self.q.put((user, name))
 
-    def plek(self, gebruiker, naam):
+    def position(self, user, name):
         with self.lock:
-            return self.lijst.index((gebruiker, naam)) + 1 if (gebruiker, naam) in self.lijst else None
+            return self.pending.index((user, name)) + 1 if (user, name) in self.pending else None
 
-    def werk(self):
+    def work(self):
         while True:
-            gebruiker, naam = self.q.get()
+            user, name = self.q.get()
             try:
-                analyseer(gebruiker, naam)
+                analyse(user, name)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 try:
-                    zet_in_index(gebruiker, naam, {"klaar": False, "fout": repr(e)})
-                except OSError:      # bv. schijf vol; de wachtrij moet blijven lopen
+                    update_index(user, name, {"klaar": False, "fout": repr(e)})
+                except OSError:  # such as a full disk; the queue must go on
                     traceback.print_exc()
             finally:
                 with self.lock:
-                    self.lijst.remove((gebruiker, naam))
-                    self.bezig = None
+                    self.pending.remove((user, name))
+                    self.current = None
 
-    def herstel(self):
-        """Opnames zonder analyse (bv. de server werd herstart) weer in de rij; niet de mislukte: die blijven
-        mislukt tot iemand op 'Opnieuw analyseren' drukt (anders lopen ze bij elke herstart opnieuw)."""
-        for g in GEBRUIKERS:
-            m, idx = map_van(g), lees_index(g)
+    def resume(self):
+        """Queues recordings without analysis again, for example after a restart. Not the failed ones: those wait until
+        someone presses 'Opnieuw analyseren', or they would run again at every restart."""
+        for g in USERS:
+            m, idx = folder_of(g), read_index(g)
             for meta in sorted(m.glob("*.meta.json")):
-                naam = meta.name[:-len(".meta.json")]
-                if not (m / f"{naam}.json").exists() and not idx.get(naam, {}).get("fout"):
-                    self.zet(g, naam)
+                name = meta.name[: -len(".meta.json")]
+                if not (m / f"{name}.json").exists() and not idx.get(name, {}).get("fout"):
+                    self.add(g, name)
 
 
-WACHTRIJ = Wachtrij()
+QUEUE = AnalysisQueue()
 
 
 # ---------- http ----------
 
-CERT_PAGINA = """<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+CERTIFICATE_PAGE = """<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Certificaat</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:1rem}
 a.knop{display:inline-block;padding:.6rem 1rem;background:#2463eb;color:#fff;border-radius:.4rem;text-decoration:none}
 li{margin:.3rem 0}</style>
@@ -394,11 +446,11 @@ Importeren.</p><p><a href="/">← naar de trainer</a></p></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _stuur(self, code, body, soort="application/json; charset=utf-8", extra=None):
+    def _send(self, code, body, kind="application/json; charset=utf-8", extra=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", soort)
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
@@ -406,146 +458,165 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _bestand(self, pad, soort):
-        return self._stuur(200, pad.read_bytes(), soort) if pad and pad.exists() else self._stuur(404, {"fout": "niet gevonden"})
+    def _send_file(self, path, kind):
+        return (
+            self._send(200, path.read_bytes(), kind)
+            if path and path.exists()
+            else self._send(404, {"fout": "niet gevonden"})
+        )
 
     def do_GET(self):
         url = urlparse(self.path)
-        pad, q = url.path, parse_qs(url.query)
-        if pad in ("/", "/index.html"):
-            return self._stuur(200, (HIER / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if pad == "/certificaat":
-            return self._stuur(200, CERT_PAGINA.encode("utf-8"), "text/html; charset=utf-8")
-        if pad == "/certificaat/root.crt":
+        path, q = url.path, parse_qs(url.query)
+        if path in ("/", "/index.html"):
+            return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/certificaat":
+            return self._send(200, CERTIFICATE_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/certificaat/root.crt":
             if not CADDY_ROOT.exists():
-                return self._stuur(404, {"fout": "nog geen certificaat (start Caddy eerst)"})
-            return self._stuur(200, CADDY_ROOT.read_bytes(), "application/x-x509-ca-cert",
-                               {"Content-Disposition": 'attachment; filename="uitspraak-root.crt"'})
-        if pad == "/api/gebruikers":
-            return self._stuur(200, [{"id": k, "naam": v} for k, v in GEBRUIKERS.items()])
-        if pad == "/api/teksten":
-            TEKST.ververs()
-            return self._stuur(200, TEKST.data)
-        if pad == "/api/status":
-            uit = {}
-            for naam, adres in API.items():
+                return self._send(404, {"fout": "nog geen certificaat (start Caddy eerst)"})
+            return self._send(
+                200,
+                CADDY_ROOT.read_bytes(),
+                "application/x-x509-ca-cert",
+                {"Content-Disposition": 'attachment; filename="uitspraak-root.crt"'},
+            )
+        if path == "/api/gebruikers":
+            return self._send(200, [{"id": k, "naam": v} for k, v in USERS.items()])
+        if path == "/api/teksten":
+            TEXTS.refresh()
+            return self._send(200, TEXTS.data)
+        if path == "/api/status":
+            result = {}
+            for name, address in API.items():
                 try:
-                    urllib.request.urlopen(adres, timeout=2).read()
-                    uit[naam] = True
+                    urllib.request.urlopen(address, timeout=2).read()
+                    result[name] = True
                 except Exception:  # noqa: BLE001
-                    uit[naam] = False
-            return self._stuur(200, {"analyses": uit, "voorbeeld": voorbeeld_voortgang(),
-                                     "wachtrij": len(WACHTRIJ.lijst)})
-        if pad == "/api/wachtrij":       # voor de voorbeeldtaak: die wacht als er geanalyseerd wordt
-            return self._stuur(200, {"lengte": len(WACHTRIJ.lijst), "bezig": WACHTRIJ.bezig is not None})
-        if m := re.fullmatch(r"/api/voorbeeld/([A-Za-z0-9-]+)", pad):
-            stuk = TEKST.stuk(m.group(1))
-            return self._bestand(voorbeeld(stuk)[0] if stuk else None, "audio/wav")
-        if m := re.fullmatch(r"/api/([a-z0-9-]+)/(.*)", pad):
-            gebruiker, rest = m.groups()
-            if gebruiker not in GEBRUIKERS:
-                return self._stuur(404, {"fout": "onbekende gebruiker"})
-            return self.gebruiker_get(gebruiker, rest, q)
-        return self._stuur(404, {"fout": "niet gevonden"})
+                    result[name] = False
+            return self._send(
+                200, {"analyses": result, "voorbeeld": example_progress(), "wachtrij": len(QUEUE.pending)}
+            )
+        if path == "/api/wachtrij":  # for the example task, which waits while there is an analysis
+            return self._send(200, {"lengte": len(QUEUE.pending), "bezig": QUEUE.current is not None})
+        if m := re.fullmatch(r"/api/voorbeeld/([A-Za-z0-9-]+)", path):
+            piece = TEXTS.piece(m.group(1))
+            return self._send_file(example(piece)[0] if piece else None, "audio/wav")
+        if m := re.fullmatch(r"/api/([a-z0-9-]+)/(.*)", path):
+            user, rest = m.groups()
+            if user not in USERS:
+                return self._send(404, {"fout": "onbekende gebruiker"})
+            return self.user_get(user, rest, q)
+        return self._send(404, {"fout": "niet gevonden"})
 
-    def gebruiker_get(self, g, rest, q):
+    def user_get(self, g, rest, q):
         if rest == "voortgang":
-            # Per stuk het oordeel van de laatste opname.
-            uit = {}
-            for naam, v in sorted(lees_index(g).items()):
+            # Per piece the verdict of the latest recording.
+            result = {}
+            for name, v in sorted(read_index(g).items()):
                 if v.get("klaar"):
-                    uit[v["stuk"]] = {"kop": v["kop"], "soort": v["soort"], "schaal": v.get("schaal"), "tijd": v["tijd"]}
-            return self._stuur(200, uit)
+                    result[v["stuk"]] = {
+                        "kop": v["kop"],
+                        "soort": v["soort"],
+                        "schaal": v.get("schaal"),
+                        "tijd": v["tijd"],
+                    }
+            return self._send(200, result)
         if rest == "patronen":
-            return self._stuur(200, patronen(recente_analyses(g)))
+            return self._send(200, patterns(recent_analyses(g)))
         if m := re.fullmatch(r"geschiedenis/([A-Za-z0-9-]+)", rest):
-            idx = lees_index(g)
-            return self._stuur(200, [dict(v, naam=n) for n, v in sorted(idx.items(), reverse=True)
-                                     if v.get("stuk") == m.group(1)])
-        if m := re.fullmatch(r"analyse/(" + NAAM.pattern + ")", rest):
-            naam = m.group(1)
-            f = map_van(g) / f"{naam}.json"
+            idx = read_index(g)
+            return self._send(
+                200, [dict(v, naam=n) for n, v in sorted(idx.items(), reverse=True) if v.get("stuk") == m.group(1)]
+            )
+        if m := re.fullmatch(r"analyse/(" + NAME.pattern + ")", rest):
+            name = m.group(1)
+            f = folder_of(g) / f"{name}.json"
             if f.exists():
-                return self._stuur(200, dict(met_audio(g, json.loads(f.read_text(encoding="utf-8"))), status="klaar"))
-            if not (map_van(g) / f"{naam}.meta.json").exists():
-                return self._stuur(404, {"fout": "onbekende opname"})
-            plek = WACHTRIJ.plek(g, naam)
-            if plek is None:
-                return self._stuur(200, {"status": "mislukt", "fout": lees_index(g).get(naam, {}).get("fout", "")})
-            bezig = WACHTRIJ.bezig or {}
-            stap = bezig.get("stap") if bezig.get("naam") == naam and bezig.get("gebruiker") == g else None
-            return self._stuur(200, {"status": "bezig" if stap else "wachtrij", "plek": plek, "stap": stap})
-        if m := re.fullmatch(r"audio/(" + NAAM.pattern + r"-16k\.wav)", rest):
-            return self._bestand(map_van(g) / m.group(1), "audio/wav")
-        return self._stuur(404, {"fout": "niet gevonden"})
+                return self._send(200, dict(with_audio(g, json.loads(f.read_text(encoding="utf-8"))), status="klaar"))
+            if not (folder_of(g) / f"{name}.meta.json").exists():
+                return self._send(404, {"fout": "onbekende opname"})
+            position = QUEUE.position(g, name)
+            if position is None:
+                return self._send(200, {"status": "mislukt", "fout": read_index(g).get(name, {}).get("fout", "")})
+            current = QUEUE.current or {}
+            step = current.get("stap") if current.get("naam") == name and current.get("gebruiker") == g else None
+            return self._send(200, {"status": "bezig" if step else "wachtrij", "plek": position, "stap": step})
+        if m := re.fullmatch(r"audio/(" + NAME.pattern + r"-16k\.wav)", rest):
+            return self._send_file(folder_of(g) / m.group(1), "audio/wav")
+        return self._send(404, {"fout": "niet gevonden"})
 
-    def _weiger(self, code, fout):
-        """Antwoord zonder de rest van het verzoek te lezen; de verbinding kan dan niet verder gebruikt worden."""
+    def _refuse(self, code, error):
+        """Answers without reading the rest of the request; the connection cannot be used after that."""
         self.close_connection = True
-        return self._stuur(code, {"fout": fout}, extra={"Connection": "close"})
+        return self._send(code, {"fout": error}, extra={"Connection": "close"})
 
     def do_POST(self):
-        # Een andere website die in dezelfde browser openstaat, mag hier niets opslaan of opnieuw analyseren.
-        herkomst = self.headers.get("Origin")
-        if herkomst and urlparse(herkomst).netloc.lower() != self.headers.get("Host", "").lower():
-            return self._weiger(403, "verzoek van een andere website geweigerd")
+        # Another website that is open in the same browser may not store or analyse anything here.
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc.lower() != self.headers.get("Host", "").lower():
+            return self._refuse(403, "verzoek van een andere website geweigerd")
         url = urlparse(self.path)
         q = parse_qs(url.query)
         g = q.get("gebruiker", [""])[0]
-        if g not in GEBRUIKERS:
-            return self._stuur(400, {"fout": "kies eerst wie je bent"})
-        if m := re.fullmatch(r"/api/opnieuw/(" + NAAM.pattern + ")", url.path):
-            naam = m.group(1)
-            if not (map_van(g) / f"{naam}.meta.json").exists():
-                return self._stuur(404, {"fout": "onbekende opname"})
-            (map_van(g) / f"{naam}.json").unlink(missing_ok=True)
-            # Het oude oordeel (of de oude fout) weg: tot de nieuwe analyse klaar is, geldt de opname als bezig.
-            meta = json.loads((map_van(g) / f"{naam}.meta.json").read_text(encoding="utf-8"))
-            zet_in_index(g, naam, {"stuk": meta["stuk"], "klaar": False, "tijd": tijd_van(naam)}, vervang=True)
-            WACHTRIJ.zet(g, naam)
-            return self._stuur(200, {"naam": naam, "status": "wachtrij", "plek": WACHTRIJ.plek(g, naam)})
+        if g not in USERS:
+            return self._send(400, {"fout": "kies eerst wie je bent"})
+        if m := re.fullmatch(r"/api/opnieuw/(" + NAME.pattern + ")", url.path):
+            name = m.group(1)
+            if not (folder_of(g) / f"{name}.meta.json").exists():
+                return self._send(404, {"fout": "onbekende opname"})
+            (folder_of(g) / f"{name}.json").unlink(missing_ok=True)
+            # Drop the old verdict or error: until the new analysis is ready, the recording counts as busy.
+            meta = json.loads((folder_of(g) / f"{name}.meta.json").read_text(encoding="utf-8"))
+            update_index(g, name, {"stuk": meta["stuk"], "klaar": False, "tijd": time_of(name)}, replace_all=True)
+            QUEUE.add(g, name)
+            return self._send(200, {"naam": name, "status": "wachtrij", "plek": QUEUE.position(g, name)})
         if url.path != "/api/opname":
-            return self._stuur(404, {"fout": "niet gevonden"})
-        stuk = TEKST.stuk(q.get("stuk", [""])[0])
-        if not stuk:
-            return self._stuur(400, {"fout": "onbekend oefenstuk"})
-        lengte = self.headers.get("Content-Length", "")
-        if not re.fullmatch(r"[0-9]+", lengte):
-            return self._weiger(411, "lengte van de opname ontbreekt")
-        if int(lengte) > MAX_OPNAME:
-            return self._weiger(413, "opname is te lang")
-        audio = self.rfile.read(int(lengte))
+            return self._send(404, {"fout": "niet gevonden"})
+        piece = TEXTS.piece(q.get("stuk", [""])[0])
+        if not piece:
+            return self._send(400, {"fout": "onbekend oefenstuk"})
+        length = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[0-9]+", length):
+            return self._refuse(411, "lengte van de opname ontbreekt")
+        if int(length) > MAX_RECORDING:
+            return self._refuse(413, "opname is te lang")
+        audio = self.rfile.read(int(length))
         if len(audio) < 1000:
-            return self._stuur(400, {"fout": "opname is leeg"})
+            return self._send(400, {"fout": "opname is leeg"})
         try:
-            microfoon = json.loads(unquote(self.headers.get("X-Microfoon", "")) or "{}")
+            microphone = json.loads(unquote(self.headers.get("X-Microfoon", "")) or "{}")
         except ValueError:
-            microfoon = {}
+            microphone = {}
         ext = EXT.get(self.headers.get("Content-Type", "").split(";")[0].strip(), "webm")
-        naam, bron = nieuwe_opname(g, stuk["id"], ext, audio)
-        m = map_van(g)
+        name, source = new_recording(g, piece["id"], ext, audio)
+        m = folder_of(g)
         try:
-            geluid = zet_om(bron, m / f"{naam}-16k.wav")   # 16 kHz mono; plof en brom eruit (ook mp4 van Safari)
+            sound = convert(source, m / f"{name}-16k.wav")  # 16 kHz mono without pop and hum (also from mp4 of Safari)
         except Exception as e:  # noqa: BLE001
-            bron.unlink(missing_ok=True)
-            (m / f"{naam}-16k.wav").unlink(missing_ok=True)
-            return self._stuur(400, {"fout": f"kon de opname niet omzetten ({ext}): {e}"})
-        (m / f"{naam}.meta.json").write_text(json.dumps(
-            {"stuk": stuk["id"], "tekst": stuk["tekst"], "microfoon": microfoon, "geluid": geluid},
-            ensure_ascii=False), encoding="utf-8")
-        zet_in_index(g, naam, {"stuk": stuk["id"], "klaar": False, "tijd": tijd_van(naam)})
-        WACHTRIJ.zet(g, naam)
-        self._stuur(200, {"naam": naam, "status": "wachtrij", "plek": WACHTRIJ.plek(g, naam)})
+            source.unlink(missing_ok=True)
+            (m / f"{name}-16k.wav").unlink(missing_ok=True)
+            return self._send(400, {"fout": f"kon de opname niet omzetten ({ext}): {e}"})
+        (m / f"{name}.meta.json").write_text(
+            json.dumps(
+                {"stuk": piece["id"], "tekst": piece["tekst"], "microfoon": microphone, "geluid": sound},
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        update_index(g, name, {"stuk": piece["id"], "klaar": False, "tijd": time_of(name)})
+        QUEUE.add(g, name)
+        self._send(200, {"naam": name, "status": "wachtrij", "plek": QUEUE.position(g, name)})
 
     def log_message(self, fmt, *args):
-        if not re.search(r"/analyse/|/api/wachtrij|/api/status", str(args[0] if args else "")):   # pollen niet loggen
+        if not re.search(r"/analyse/|/api/wachtrij|/api/status", str(args[0] if args else "")):  # do not log polling
             print(self.address_string(), fmt % args, flush=True)
 
 
 if __name__ == "__main__":
-    TEKST.ververs()
-    threading.Thread(target=WACHTRIJ.werk, daemon=True).start()
-    WACHTRIJ.herstel()
+    TEXTS.refresh()
+    threading.Thread(target=QUEUE.work, daemon=True).start()
+    QUEUE.resume()
     server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("POORT", 8080))), Handler)
-    print(f"Uitspraaktrainer op poort {server.server_port} (gebruikers: {', '.join(GEBRUIKERS.values())})", flush=True)
+    print(f"Trainer on port {server.server_port} (users: {', '.join(USERS.values())})", flush=True)
     server.serve_forever()

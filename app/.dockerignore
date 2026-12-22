@@ -1,0 +1,4 @@
+# Recordings, keys and settings must not reach an image.
+data/
+.env
+**/__pycache__/

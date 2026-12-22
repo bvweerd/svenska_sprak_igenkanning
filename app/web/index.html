@@ -5,389 +5,389 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uitspraak Zweeds</title>
 <style>
-  :root { color-scheme: light dark; --goed: #15692d; --fout: #ad1f1f; --letop: #964506; --blauw: #2463eb; --blauwtekst: #1d4fc4; --rood: #c62828;
-          --rand: #8884; --zacht: #5b6169; }
-  @media (prefers-color-scheme: dark) { :root { --goed: #4ac26b; --fout: #ff7b72; --letop: #e3a13b; --blauwtekst: #8ab4ff; --zacht: #a8b0b9; } }
+  :root { color-scheme: light dark; --good: #15692d; --error: #ad1f1f; --attention: #964506; --blue: #2463eb; --blue-text: #1d4fc4; --red: #c62828;
+          --border: #8884; --soft: #5b6169; }
+  @media (prefers-color-scheme: dark) { :root { --good: #4ac26b; --error: #ff7b72; --attention: #e3a13b; --blue-text: #8ab4ff; --soft: #a8b0b9; } }
   * { box-sizing: border-box; }
   body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 42rem; padding: 1rem;
          background: Canvas; color: CanvasText; }
   h1 { font-size: 1.15rem; margin: 0; }
   h2 { font-size: 1rem; margin: 0 0 .4rem; }
-  select, button { font: inherit; padding: .55rem .75rem; border-radius: .45rem; border: 1px solid var(--rand);
+  select, button { font: inherit; padding: .55rem .75rem; border-radius: .45rem; border: 1px solid var(--border);
                    background: Canvas; color: CanvasText; min-height: 2.6rem; }
   select { width: 100%; }
   button { cursor: pointer; }
-  button.hoofd { background: var(--blauw); color: #fff; border-color: var(--blauw); font-weight: 600; }
-  button.opname { background: var(--rood); border-color: var(--rood); color: #fff; font-weight: 600; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+  button.recording { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
   button:disabled { opacity: .5; cursor: default; }
-  a { color: var(--blauwtekst); }
+  a { color: var(--blue-text); }
   [inert] { opacity: .5; }
-  .rij { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .6rem 0; }
-  .rij > .groei { flex: 1; min-width: 0; }
-  .kop { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .kop select { width: auto; }
-  .kaart { border: 1px solid var(--rand); border-radius: .7rem; padding: 1rem; margin: .8rem 0; }
-  .klein { color: var(--zacht); font-size: .9rem; }
-  #tekst { font-size: 1.45rem; font-weight: 600; line-height: 1.5; margin: .3rem 0; }
-  #tekst.lang { font-size: 1.2rem; }
-  #nl { color: var(--zacht); }
-  #status { min-height: 1.4em; color: var(--zacht); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .6rem 0; }
+  .row > .grow { flex: 1; min-width: 0; }
+  .top-bar { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .top-bar select { width: auto; }
+  .card { border: 1px solid var(--border); border-radius: .7rem; padding: 1rem; margin: .8rem 0; }
+  .small { color: var(--soft); font-size: .9rem; }
+  #text { font-size: 1.45rem; font-weight: 600; line-height: 1.5; margin: .3rem 0; }
+  #text.long { font-size: 1.2rem; }
+  #translation { color: var(--soft); }
+  #status { min-height: 1.4em; color: var(--soft); }
   audio { width: 100%; margin-top: .5rem; }
-  .knoppen button { flex: 1; }
-  #stukken { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
-  #stukken button { min-height: 2.2rem; min-width: 2.4rem; padding: .2rem .5rem; font-size: .9rem; }
-  #stukken button.hier { border: 2px solid var(--blauw); font-weight: 700; }
+  .buttons button { flex: 1; }
+  #pieces { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+  #pieces button { min-height: 2.2rem; min-width: 2.4rem; padding: .2rem .5rem; font-size: .9rem; }
+  #pieces button.current { border: 2px solid var(--blue); font-weight: 700; }
   .s-top, .s-goed { background: #1a7f3730; } .s-redelijk { background: #b4530930; } .s-zwak { background: #c6282830; }
-  .eind-kop { font-size: 1.35rem; font-weight: 700; }
-  .eind.top .eind-kop, .eind.goed .eind-kop { color: var(--goed); }
-  .eind.redelijk .eind-kop { color: var(--letop); } .eind.zwak .eind-kop { color: var(--fout); }
-  .schaal { height: .45rem; border-radius: .25rem; background: var(--rand); overflow: hidden; margin: .5rem 0 .2rem; }
-  .schaal div { height: 100%; background: var(--goed); transition: width .4s; }
-  .eind.redelijk .schaal div { background: var(--letop); } .eind.zwak .schaal div { background: var(--fout); }
-  .melding { border-left: 4px solid var(--letop); background: #b4530918; padding: .5rem .7rem; border-radius: .3rem; margin-bottom: .7rem; }
-  .tip { border: 1px solid var(--rand); border-left: 4px solid var(--blauw); border-radius: .4rem; padding: .6rem .75rem; margin: .6rem 0; }
+  .verdict-heading { font-size: 1.35rem; font-weight: 700; }
+  .verdict.top .verdict-heading, .verdict.goed .verdict-heading { color: var(--good); }
+  .verdict.redelijk .verdict-heading { color: var(--attention); } .verdict.zwak .verdict-heading { color: var(--error); }
+  .scale { height: .45rem; border-radius: .25rem; background: var(--border); overflow: hidden; margin: .5rem 0 .2rem; }
+  .scale div { height: 100%; background: var(--good); transition: width .4s; }
+  .verdict.redelijk .scale div { background: var(--attention); } .verdict.zwak .scale div { background: var(--error); }
+  .message { border-left: 4px solid var(--attention); background: #b4530918; padding: .5rem .7rem; border-radius: .3rem; margin-bottom: .7rem; }
+  .tip { border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: .4rem; padding: .6rem .75rem; margin: .6rem 0; }
   .tip b { display: block; margin-bottom: .2rem; }
   .tip button { margin: .4rem .35rem 0 0; font-size: .95rem; padding: .3rem .6rem; min-height: 2.2rem; }
-  .tip .terug { font-size: .8rem; color: var(--zacht); margin-left: .4rem; font-weight: normal; }
-  #luisterwoorden { font-size: 1.25rem; line-height: 2.1; margin: .3rem 0; }
-  #luisterwoorden button { font: inherit; padding: .05rem .3rem; border: 0; border-bottom: 2px dotted var(--rand);
+  .tip .recurring { font-size: .8rem; color: var(--soft); margin-left: .4rem; font-weight: normal; }
+  #listen-words { font-size: 1.25rem; line-height: 2.1; margin: .3rem 0; }
+  #listen-words button { font: inherit; padding: .05rem .3rem; border: 0; border-bottom: 2px dotted var(--border);
                            border-radius: .25rem; background: none; color: inherit; min-height: 0; }
-  #luisterwoorden button.fout { border-bottom: 3px solid var(--fout); background: #c6282830; color: var(--fout); font-weight: 600; }
-  #luisterwoorden button.let_op { border-bottom: 2px dashed #e08a00; }
-  #luisterwoorden button.actief { background: #2463eb22; }
-  button.speelt { border-color: var(--blauw); color: var(--blauwtekst); font-weight: 600; }
-  #woordinfo { border-left: 3px solid var(--rand); padding: .3rem .6rem; margin-top: .3rem; color: CanvasText; }
-  #patronenlijst li::before { content: "•"; color: var(--blauw); margin-right: .4rem; }
+  #listen-words button.fout { border-bottom: 3px solid var(--error); background: #c6282830; color: var(--error); font-weight: 600; }
+  #listen-words button.let_op { border-bottom: 2px dashed #e08a00; }
+  #listen-words button.active { background: #2463eb22; }
+  button.playing { border-color: var(--blue); color: var(--blue-text); font-weight: 600; }
+  #word-info { border-left: 3px solid var(--border); padding: .3rem .6rem; margin-top: .3rem; color: CanvasText; }
+  #pattern-list li::before { content: "•"; color: var(--blue); margin-right: .4rem; }
   ul { padding-left: 0; list-style: none; margin: .5rem 0 0; }
-  li { padding: .3rem 0; border-top: 1px solid var(--rand); }
-  #historielijst { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
-  #historielijst button { font-size: .85rem; padding: .25rem .55rem; min-height: 2rem; }
-  #historielijst button.gekozen { border-color: var(--blauw); background: #2463eb22; }
-  .k-top, .k-goed { color: var(--goed); } .k-redelijk { color: var(--letop); } .k-zwak { color: var(--fout); }
-  #meter .balk { height: .4rem; border-radius: .2rem; background: var(--rand); overflow: hidden; }
-  #meter .balk div { height: 100%; width: 0; background: var(--goed); }
-  @media (hover: none) { .toetsen { display: none; } }
+  li { padding: .3rem 0; border-top: 1px solid var(--border); }
+  #history-list { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+  #history-list button { font-size: .85rem; padding: .25rem .55rem; min-height: 2rem; }
+  #history-list button.chosen { border-color: var(--blue); background: #2463eb22; }
+  .k-top, .k-goed { color: var(--good); } .k-redelijk { color: var(--attention); } .k-zwak { color: var(--error); }
+  #meter .bar { height: .4rem; border-radius: .2rem; background: var(--border); overflow: hidden; }
+  #meter .bar div { height: 100%; width: 0; background: var(--good); }
+  @media (hover: none) { .keys { display: none; } }
 </style>
 </head>
 <body>
-<header class="kop">
+<header class="top-bar">
   <h1>Uitspraak Zweeds</h1>
-  <select id="gebruiker" aria-label="Wie oefent er?"></select>
+  <select id="user" aria-label="Wie oefent er?"></select>
 </header>
 <main>
-<div class="klein" id="systeem">…</div>
+<div class="small" id="system">…</div>
 
-<div class="rij klein">
+<div class="row small">
   <label for="mic">Microfoon:</label>
-  <select id="mic" class="groei" aria-label="Kies de microfoon" style="width:auto"></select>
+  <select id="mic" class="grow" aria-label="Kies de microfoon" style="width:auto"></select>
   <button id="mic-test" title="Toestemming geven en het niveau 3 seconden testen">Test</button>
 </div>
-<div id="meter" class="klein" hidden><div class="balk"><div id="meter-balk"></div></div><span id="meter-tekst"></span></div>
+<div id="meter" class="small" hidden><div class="bar"><div id="meter-bar"></div></div><span id="meter-text"></span></div>
 
-<div class="kaart" id="keuze">
-  <div class="rij"><select id="site" aria-label="Site"></select></div>
-  <div class="rij"><select id="hoofdstuk" aria-label="Hoofdstuk"></select></div>
-  <div class="rij"><select id="tekstkeuze" aria-label="Tekst"></select></div>
-  <div class="klein" id="tekstinfo"></div>
-  <div id="stukken" role="group" aria-label="Oefenstukken"></div>
+<div class="card" id="chooser">
+  <div class="row"><select id="site" aria-label="Site"></select></div>
+  <div class="row"><select id="chapter" aria-label="Hoofdstuk"></select></div>
+  <div class="row"><select id="text-choice" aria-label="Tekst"></select></div>
+  <div class="small" id="text-info"></div>
+  <div id="pieces" role="group" aria-label="Oefenstukken"></div>
 </div>
 
-<div class="kaart" id="stukkaart">
-  <div class="klein" id="plaats"></div>
-  <div id="tekst" lang="sv">…</div>
-  <div id="nl"></div>
-  <div class="rij knoppen">
-    <button id="opnemen" class="hoofd" disabled title="Opnemen / stoppen (spatie)">⏺ Opnemen</button>
-    <button id="voorbeeld" title="Zweedse voorbeeldstem">🔊 Voorbeeld</button>
+<div class="card" id="piece-card">
+  <div class="small" id="place"></div>
+  <div id="text" lang="sv">…</div>
+  <div id="translation"></div>
+  <div class="row buttons">
+    <button id="record" class="primary" disabled title="Opnemen / stoppen (spatie)">⏺ Opnemen</button>
+    <button id="example" title="Zweedse voorbeeldstem">🔊 Voorbeeld</button>
   </div>
-  <div class="rij knoppen">
-    <button id="vorige" title="Vorig stuk (←)">‹ Vorige</button>
-    <button id="volgende" title="Volgend stuk (→)">Volgende ›</button>
+  <div class="row buttons">
+    <button id="previous" title="Vorig stuk (←)">‹ Vorige</button>
+    <button id="next" title="Volgend stuk (→)">Volgende ›</button>
   </div>
-  <audio id="speler" controls hidden aria-label="Je opname"></audio>
+  <audio id="player" controls hidden aria-label="Je opname"></audio>
   <div id="status" role="status"></div>
-  <button id="nogmaals" hidden></button>
-  <div id="historie" class="klein" hidden>
+  <button id="again" hidden></button>
+  <div id="history" class="small" hidden>
     <div>Eerdere opnames (klik om terug te kijken):</div>
-    <div id="historielijst"></div>
+    <div id="history-list"></div>
   </div>
 </div>
 
-<div class="kaart" id="uitslag" hidden>
-  <div id="uitslag-tijd" class="klein"></div>
-  <div id="meldingen" class="melding" hidden></div>
-  <div id="eind" class="eind">
-    <div class="eind-kop" id="eind-kop"></div>
-    <div id="eind-zin"></div>
-    <div class="schaal" title="Nederlands accent ← → moedertaalspreker"><div id="eind-balk"></div></div>
+<div class="card" id="result" hidden>
+  <div id="result-time" class="small"></div>
+  <div id="messages" class="message" hidden></div>
+  <div id="verdict" class="verdict">
+    <div class="verdict-heading" id="verdict-heading"></div>
+    <div id="verdict-sentence"></div>
+    <div class="scale" title="Nederlands accent ← → moedertaalspreker"><div id="verdict-bar"></div></div>
   </div>
-  <div id="opnieuw-analyse" hidden><button id="opnieuw-analyseren">↻ Opnieuw analyseren</button></div>
+  <div id="reanalyse" hidden><button id="reanalyse-button">↻ Opnieuw analyseren</button></div>
   <div id="tips"></div>
-  <div id="luister" hidden>
+  <div id="listen" hidden>
     <h2>Luister en vergelijk</h2>
-    <div class="klein">Tik op een woord: eerst hoor je jezelf, dan het voorbeeld. <b style="color:var(--fout)">Rood</b>: daar gaan de tips
+    <div class="small">Tik op een woord: eerst hoor je jezelf, dan het voorbeeld. <b style="color:var(--error)">Rood</b>: daar gaan de tips
       over. <span style="border-bottom:2px dashed #e08a00">Oranje gestippeld</span>: daar hoorde één model iets, niet zeker.</div>
-    <div id="luisterwoorden" lang="sv"></div>
-    <div id="woordinfo" class="klein" hidden></div>
-    <div class="rij knoppen">
-      <button id="hele-eigen">▶ Jouw opname</button>
-      <button id="hele-voorbeeld">▶ Voorbeeld</button>
+    <div id="listen-words" lang="sv"></div>
+    <div id="word-info" class="small" hidden></div>
+    <div class="row buttons">
+      <button id="whole-own">▶ Jouw opname</button>
+      <button id="whole-example">▶ Voorbeeld</button>
     </div>
   </div>
-  <div class="rij knoppen">
-    <button id="opnieuw" title="Hetzelfde stuk nog eens opnemen">↻ Opnieuw</button>
-    <button id="verder" class="hoofd" title="Volgend stuk (→)">Volgende ›</button>
+  <div class="row buttons">
+    <button id="retry" title="Hetzelfde stuk nog eens opnemen">↻ Opnieuw</button>
+    <button id="continue" class="primary" title="Volgend stuk (→)">Volgende ›</button>
   </div>
 </div>
 
-<div class="kaart" id="patronen" hidden>
+<div class="card" id="patterns" hidden>
   <h2>Waar je aan kunt werken</h2>
-  <ul id="patronenlijst"></ul>
-  <div class="klein" id="patronen-bron"></div>
+  <ul id="pattern-list"></ul>
+  <div class="small" id="pattern-source"></div>
 </div>
-<p class="klein">Microfoon werkt niet op een nieuw apparaat? <a href="/certificaat">Certificaat installeren</a>.
-  <span class="toetsen">Toetsen: spatie = opnemen/stoppen, ← → = vorig/volgend stuk, Esc = afspelen stoppen.</span></p>
+<p class="small">Microfoon werkt niet op een nieuw apparaat? <a href="/certificaat">Certificaat installeren</a>.
+  <span class="keys">Toetsen: spatie = opnemen/stoppen, ← → = vorig/volgend stuk, Esc = afspelen stoppen.</span></p>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const opslag = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
-                 zet: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-let teksten = [], gebruiker = null, tekst = null, plek = 0, voortgang = {}, recorder = null;
-let wachtend = {};   // gebruiker/stuk-id → naam van een opname die nog geanalyseerd wordt
-const wachtsleutel = (g, stukId) => `${g}/${stukId}`;
+const storage = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+let texts = [], user = null, text = null, position = 0, progress = {}, recorder = null;
+let waiting = {};   // user/piece id → name of a recording that is still being analysed
+const waitingKey = (g, pieceId) => `${g}/${pieceId}`;
 
 const SITES = { A: "A1–A2 · Svenska övningar", B: "B1–B2 · Svenska övningar B" };
-const KOPKLASSE = { top: "k-top", goed: "k-goed", redelijk: "k-redelijk", zwak: "k-zwak" };
-const opmaak = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))
+const HEADING_CLASS = { top: "k-top", goed: "k-goed", redelijk: "k-redelijk", zwak: "k-zwak" };
+const markup = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))
                                 .replace(/\*([^*]+)\*/g, "<em>$1</em>");
-const stuk = () => tekst && tekst.stukken[plek];
-const api = (pad, g = gebruiker) => `/api/${g}/${pad}`;
-// Haalt JSON op; geen verbinding of een foutcode wordt een fout met een begrijpelijke tekst.
-async function haal(url, opties) {
+const piece = () => text && text.stukken[position];
+const api = (path, g = user) => `/api/${g}/${path}`;
+// Fetches JSON; no connection or an error code becomes an error with an understandable text.
+async function fetchJson(url, options) {
   let r;
-  try { r = await fetch(url, opties); } catch (e) { throw new Error("geen verbinding met de server"); }
+  try { r = await fetch(url, options); } catch (e) { throw new Error("geen verbinding met de server"); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.fout || `de server gaf fout ${r.status}`), { status: r.status });
   return d;
 }
 
-async function laad() {
-  let gebr;
+async function load() {
+  let users;
   try {
-    gebr = await haal("/api/gebruikers");
-    teksten = (await haal("/api/teksten")).teksten || [];
+    users = await fetchJson("/api/gebruikers");
+    texts = (await fetchJson("/api/teksten")).teksten || [];
   } catch (e) {
-    $("tekst").textContent = `De trainer kon niet laden: ${e.message}. Over 10 seconden opnieuw…`;
-    setTimeout(laad, 10000);
+    $("text").textContent = `De trainer kon niet laden: ${e.message}. Over 10 seconden opnieuw…`;
+    setTimeout(load, 10000);
     return;
   }
-  for (const g of gebr) $("gebruiker").append(new Option(g.naam, g.id));
-  gebruiker = gebr.some((g) => g.id === opslag.get("gebruiker")) ? opslag.get("gebruiker") : gebr[0].id;
-  $("gebruiker").value = gebruiker;
-  if (!teksten.length) { $("tekst").textContent = "Nog geen teksten: draai eerst de import (zie app/README.md)."; return; }
-  $("opnemen").disabled = false;
-  await laadVoortgang();
-  const doel = location.hash.slice(1) || opslag.get("stuk-" + gebruiker);
-  const t = teksten.find((t) => t.stukken.some((s) => s.id === doel)) || teksten[0];
-  kiesTekst(t, Math.max(0, t.stukken.findIndex((s) => s.id === doel)));
-  laadPatronen(); status(); setInterval(status, 30000);
+  for (const g of users) $("user").append(new Option(g.naam, g.id));
+  user = users.some((g) => g.id === storage.get("gebruiker")) ? storage.get("gebruiker") : users[0].id;
+  $("user").value = user;
+  if (!texts.length) { $("text").textContent = "Nog geen teksten: draai eerst de import (zie de README)."; return; }
+  $("record").disabled = false;
+  await loadProgress();
+  const target = location.hash.slice(1) || storage.get("stuk-" + user);
+  const t = texts.find((t) => t.stukken.some((s) => s.id === target)) || texts[0];
+  chooseText(t, Math.max(0, t.stukken.findIndex((s) => s.id === target)));
+  loadPatterns(); status(); setInterval(status, 30000);
 }
 
 async function status() {
   try {
     const s = await (await fetch("/api/status")).json();
-    const uit = Object.values(s.analyses).every(Boolean) ? "analyses klaar" :
+    const result = Object.values(s.analyses).every(Boolean) ? "analyses klaar" :
       "analyses: " + Object.entries(s.analyses).map(([n, ok]) => `${ok ? "🟢" : "🔴"} ${n}`).join(" ");
-    const vb = s.voorbeeld ? ` · voorbeeldstem ${s.voorbeeld.klaar} van ${s.voorbeeld.totaal} stukken` : "";
-    $("systeem").textContent = uit + vb + (s.wachtrij ? ` · ${s.wachtrij} in de wachtrij` : "");
-  } catch (e) { $("systeem").textContent = "server niet bereikbaar"; }
+    const exampleText = s.voorbeeld ? ` · voorbeeldstem ${s.voorbeeld.klaar} van ${s.voorbeeld.totaal} stukken` : "";
+    $("system").textContent = result + exampleText + (s.wachtrij ? ` · ${s.wachtrij} in de wachtrij` : "");
+  } catch (e) { $("system").textContent = "server niet bereikbaar"; }
 }
 
-async function laadVoortgang() {
-  const g = gebruiker;
+async function loadProgress() {
+  const g = user;
   let v = {};
-  try { v = await haal(api("voortgang", g)); } catch (e) {}
-  if (g === gebruiker) voortgang = v;
+  try { v = await fetchJson(api("voortgang", g)); } catch (e) {}
+  if (g === user) progress = v;
 }
 
-$("gebruiker").onchange = async (e) => {
-  gebruiker = e.target.value; opslag.zet("gebruiker", gebruiker);
-  stopAfspelen();
-  await laadVoortgang(); if (tekst) toon(); laadPatronen();
+$("user").onchange = async (e) => {
+  user = e.target.value; storage.set("gebruiker", user);
+  stopPlaying();
+  await loadProgress(); if (text) show(); loadPatterns();
 };
 
-// ---------- kiezen: site → hoofdstuk → tekst → stuk ----------
-function vulKiezers() {
-  const sites = [...new Set(teksten.map((t) => t.site))];
+// ---------- choosing: site → chapter → text → piece ----------
+function fillChoosers() {
+  const sites = [...new Set(texts.map((t) => t.site))];
   $("site").innerHTML = "";
   for (const s of sites) $("site").append(new Option(SITES[s] || s, s));
-  $("site").value = tekst.site;
-  const hst = [...new Set(teksten.filter((t) => t.site === tekst.site).map((t) => t.hoofdstuk))];
-  $("hoofdstuk").innerHTML = "";
-  for (const h of hst) {
-    const t0 = teksten.find((t) => t.site === tekst.site && t.hoofdstuk === h);
-    $("hoofdstuk").append(new Option(`H${h} · ${t0.niveau} · ${t0.thema.split("·")[0].trim()}`, h));
+  $("site").value = text.site;
+  const chapters = [...new Set(texts.filter((t) => t.site === text.site).map((t) => t.hoofdstuk))];
+  $("chapter").innerHTML = "";
+  for (const h of chapters) {
+    const t0 = texts.find((t) => t.site === text.site && t.hoofdstuk === h);
+    $("chapter").append(new Option(`H${h} · ${t0.niveau} · ${t0.thema.split("·")[0].trim()}`, h));
   }
-  $("hoofdstuk").value = tekst.hoofdstuk;
-  $("tekstkeuze").innerHTML = "";
-  for (const t of teksten.filter((t) => t.site === tekst.site && t.hoofdstuk === tekst.hoofdstuk)) {
-    const n = t.stukken.filter((s) => voortgang[s.id]).length;
-    $("tekstkeuze").append(new Option(`${t.soort_naam}: ${t.titel} (${n}/${t.stukken.length})`, t.id));
+  $("chapter").value = text.hoofdstuk;
+  $("text-choice").innerHTML = "";
+  for (const t of texts.filter((t) => t.site === text.site && t.hoofdstuk === text.hoofdstuk)) {
+    const n = t.stukken.filter((s) => progress[s.id]).length;
+    $("text-choice").append(new Option(`${t.soort_naam}: ${t.titel} (${n}/${t.stukken.length})`, t.id));
   }
-  $("tekstkeuze").value = tekst.id;
-  // Bij een dialoog staat de situatie in de instructie; bij de andere teksten herhaalt titel_nl alleen de titel.
-  $("tekstinfo").textContent = tekst.soort === "dialoog" ? tekst.titel_nl : "";
-  $("stukken").innerHTML = "";
-  tekst.stukken.forEach((s, i) => {
+  $("text-choice").value = text.id;
+  // The instruction of a dialogue describes the situation; for the other texts titel_nl only repeats the title.
+  $("text-info").textContent = text.soort === "dialoog" ? text.titel_nl : "";
+  $("pieces").innerHTML = "";
+  text.stukken.forEach((s, i) => {
     const k = document.createElement("button");
     k.textContent = i + 1;
-    const v = voortgang[s.id];
-    k.className = (i === plek ? "hier " : "") + (v ? "s-" + v.soort : "");
+    const v = progress[s.id];
+    k.className = (i === position ? "current " : "") + (v ? "s-" + v.soort : "");
     k.title = v ? `${v.kop} (${v.tijd})` : "nog niet opgenomen";
     k.setAttribute("aria-label", `Stuk ${i + 1}: ${v ? v.kop : "nog niet opgenomen"}`);
-    if (i === plek) k.setAttribute("aria-current", "true");
-    k.onclick = () => { stopAfspelen(); plek = i; toon(); };
-    $("stukken").append(k);
+    if (i === position) k.setAttribute("aria-current", "true");
+    k.onclick = () => { stopPlaying(); position = i; show(); };
+    $("pieces").append(k);
   });
 }
 
-function kiesTekst(t, i = 0) { stopAfspelen(); tekst = t; plek = i; toon(); }
-$("site").onchange = (e) => kiesTekst(teksten.find((t) => t.site === e.target.value));
-$("hoofdstuk").onchange = (e) => kiesTekst(teksten.find((t) => t.site === tekst.site && t.hoofdstuk === +e.target.value));
-$("tekstkeuze").onchange = (e) => kiesTekst(teksten.find((t) => t.id === e.target.value));
+function chooseText(t, i = 0) { stopPlaying(); text = t; position = i; show(); }
+$("site").onchange = (e) => chooseText(texts.find((t) => t.site === e.target.value));
+$("chapter").onchange = (e) => chooseText(texts.find((t) => t.site === text.site && t.hoofdstuk === +e.target.value));
+$("text-choice").onchange = (e) => chooseText(texts.find((t) => t.id === e.target.value));
 
-function ga(stap) {
-  if (bezigMetOpnemen || !tekst) return;
-  let i = teksten.indexOf(tekst), p = plek + stap;
-  if (p >= tekst.stukken.length) { tekst = teksten[(i + 1) % teksten.length]; p = 0; }
-  else if (p < 0) { tekst = teksten[(i - 1 + teksten.length) % teksten.length]; p = tekst.stukken.length - 1; }
-  plek = p; stopAfspelen(); toon();
-  $("stukkaart").scrollIntoView({ block: "nearest", behavior: "smooth" });
+function go(step) {
+  if (recordingBusy || !text) return;
+  let i = texts.indexOf(text), p = position + step;
+  if (p >= text.stukken.length) { text = texts[(i + 1) % texts.length]; p = 0; }
+  else if (p < 0) { text = texts[(i - 1 + texts.length) % texts.length]; p = text.stukken.length - 1; }
+  position = p; stopPlaying(); show();
+  $("piece-card").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-function toon() {
-  const s = stuk();
+function show() {
+  const s = piece();
   history.replaceState(null, "", "#" + s.id);
-  opslag.zet("stuk-" + gebruiker, s.id);
-  vulKiezers();
-  $("plaats").textContent = `${tekst.soort_naam} · ${tekst.titel} · stuk ${plek + 1} van ${tekst.stukken.length}` +
-    (voortgang[s.id] ? ` · laatst: ${voortgang[s.id].kop}` : "");
-  $("tekst").textContent = s.tekst;
-  $("tekst").className = s.tekst.length > 160 ? "lang" : "";
-  $("nl").textContent = s.nl || "";
-  $("speler").hidden = true; $("speler").pause(); $("uitslag").hidden = true; $("status").textContent = ""; $("nogmaals").hidden = true;
-  laadHistorie(s.id);
-  const naam = wachtend[wachtsleutel(gebruiker, s.id)];
-  if (naam) volg(gebruiker, s.id, naam);
+  storage.set("stuk-" + user, s.id);
+  fillChoosers();
+  $("place").textContent = `${text.soort_naam} · ${text.titel} · stuk ${position + 1} van ${text.stukken.length}` +
+    (progress[s.id] ? ` · laatst: ${progress[s.id].kop}` : "");
+  $("text").textContent = s.tekst;
+  $("text").className = s.tekst.length > 160 ? "long" : "";
+  $("translation").textContent = s.nl || "";
+  $("player").hidden = true; $("player").pause(); $("result").hidden = true; $("status").textContent = ""; $("again").hidden = true;
+  loadHistory(s.id);
+  const name = waiting[waitingKey(user, s.id)];
+  if (name) follow(user, s.id, name);
 }
 
-$("vorige").onclick = () => ga(-1);
-$("volgende").onclick = () => ga(1);
-$("verder").onclick = () => ga(1);
-$("opnieuw").onclick = () => { $("uitslag").hidden = true; $("opnemen").click(); };
+$("previous").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+$("continue").onclick = () => go(1);
+$("retry").onclick = () => { $("result").hidden = true; $("record").click(); };
 document.querySelectorAll("button").forEach((b) => b.addEventListener("click", (e) => { if (e.detail) b.blur(); }));
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
-  if (e.key === " ") { e.preventDefault(); if (!$("opnemen").disabled) $("opnemen").click(); }
-  else if (e.key === "ArrowRight") { e.preventDefault(); ga(1); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); ga(-1); }
-  else if (e.key === "Escape") stopAfspelen();
+  if (e.key === " ") { e.preventDefault(); if (!$("record").disabled) $("record").click(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+  else if (e.key === "Escape") stopPlaying();
 });
 
-$("voorbeeld").onclick = () => speelMetKnop($("voorbeeld"), async (nr) => {
-  try { await speel("/api/voorbeeld/" + stuk().id); }
+$("example").onclick = () => playWithButton($("example"), async (nr) => {
+  try { await play("/api/voorbeeld/" + piece().id); }
   catch (e) {
-    if (nr !== afspeelNr) return;
-    // Nog geen voorbeeld (de voorbeeldstem werkt de teksten één voor één af): de stem van de browser.
+    if (nr !== playNumber) return;
+    // No example yet (the example voice makes them one by one): use the voice of the browser.
     $("status").textContent = "Het voorbeeld van dit stuk wordt nog gemaakt; nu de stem van je browser.";
-    const u = new SpeechSynthesisUtterance(stuk().tekst);
+    const u = new SpeechSynthesisUtterance(piece().tekst);
     u.lang = "sv-SE";
     const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").startsWith("sv"));
     if (v) u.voice = v;
     speechSynthesis.cancel();
-    await new Promise((klaar) => { u.onend = u.onerror = klaar; speechSynthesis.speak(u); });
+    await new Promise((done) => { u.onend = u.onerror = done; speechSynthesis.speak(u); });
   }
 });
 
-// ---------- microfoon ----------
+// ---------- microphone ----------
 let micInfo = null, meterStop = null;
 const micId = () => $("mic").value || "";
-async function vulMics(actief) {
-  const lijst = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
-  const gekozen = actief || micId() || opslag.get("mic") || "";
+async function fillMics(active) {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+  const chosen = active || micId() || storage.get("mic") || "";
   $("mic").innerHTML = "";
-  for (const d of lijst) {
-    const naam = d.label || "microfoon (naam na toestemming)";
-    $("mic").append(new Option(d.deviceId === "default" ? `Standaard – ${naam.replace(/^Default - |^Standaard - /, "")}` : naam, d.deviceId));
+  for (const d of list) {
+    const name = d.label || "microfoon (naam na toestemming)";
+    $("mic").append(new Option(d.deviceId === "default" ? `Standaard – ${name.replace(/^Default - |^Standaard - /, "")}` : name, d.deviceId));
   }
-  if (gekozen && lijst.some((d) => d.deviceId === gekozen)) $("mic").value = gekozen;
+  if (chosen && list.some((d) => d.deviceId === chosen)) $("mic").value = chosen;
 }
 function startMeter(stream) {
   const ctx = new AudioContext(), an = ctx.createAnalyser();
   ctx.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(an.fftSize);
-  let piek = -100, loopt = true;
-  const stap = () => {
-    if (!loopt) return;
+  let peak = -100, running = true;
+  const step = () => {
+    if (!running) return;
     an.getFloatTimeDomainData(buf);
     const db = 20 * Math.log10(Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length) + 1e-9);
-    piek = Math.max(piek, db);
-    $("meter-balk").style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + "%";
-    $("meter-tekst").textContent = `${Math.round(db)} dB (hoogste ${Math.round(piek)} dB)`;
-    requestAnimationFrame(stap);
+    peak = Math.max(peak, db);
+    $("meter-bar").style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + "%";
+    $("meter-text").textContent = `${Math.round(db)} dB (hoogste ${Math.round(peak)} dB)`;
+    requestAnimationFrame(step);
   };
-  stap(); $("meter").hidden = false;
+  step(); $("meter").hidden = false;
   meterStop = () => {
-    loopt = false; ctx.close();
-    $("meter-tekst").textContent = `hoogste niveau ${Math.round(piek)} dB` +
-      (piek < -30 ? " — erg zacht: kies een andere microfoon of zet hem harder" : "");
-    if (micInfo) micInfo.piek_db = Math.round(piek);
+    running = false; ctx.close();
+    $("meter-text").textContent = `hoogste niveau ${Math.round(peak)} dB` +
+      (peak < -30 ? " — erg zacht: kies een andere microfoon of zet hem harder" : "");
+    if (micInfo) micInfo.piek_db = Math.round(peak);
   };
 }
 function stopMeter() { if (meterStop) meterStop(); meterStop = null; }
-const MICFOUT = { NotAllowedError: "de browser heeft geen toestemming. Sta de microfoon toe bij de instellingen van deze pagina.",
+const MIC_ERRORS = { NotAllowedError: "de browser heeft geen toestemming. Sta de microfoon toe bij de instellingen van deze pagina.",
                   NotFoundError: "er is geen microfoon gevonden. Sluit er een aan of kies een andere.",
                   OverconstrainedError: "de gekozen microfoon is er niet meer. Kies een andere.",
                   NotReadableError: "de microfoon is bezet door een ander programma." };
-const geenMic = (e) => "Geen microfoon: " + (MICFOUT[e.name] || (window.isSecureContext ? e.message : "de verbinding is niet beveiligd")) +
+const noMic = (e) => "Geen microfoon: " + (MIC_ERRORS[e.name] || (window.isSecureContext ? e.message : "de verbinding is niet beveiligd")) +
   (window.isSecureContext ? "" : " — open de trainer via https (en installeer zo nodig het certificaat, zie onderaan).");
-$("mic").onchange = (e) => opslag.zet("mic", e.target.value);
+$("mic").onchange = (e) => storage.set("mic", e.target.value);
 $("mic-test").onclick = async () => {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: {
       ...(micId() ? { deviceId: { exact: micId() } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const t = s.getAudioTracks()[0];
-    await vulMics(t.getSettings().deviceId);
+    await fillMics(t.getSettings().deviceId);
     micInfo = { naam: t.label, ...t.getSettings() };
     startMeter(s);
     $("status").textContent = `Test met: ${t.label} — zeg iets…`;
     setTimeout(() => { stopMeter(); s.getTracks().forEach((x) => x.stop()); }, 3000);
-  } catch (e) { $("status").textContent = geenMic(e); }
+  } catch (e) { $("status").textContent = noMic(e); }
 };
-if (navigator.mediaDevices) vulMics().catch(() => {});
+if (navigator.mediaDevices) fillMics().catch(() => {});
 function mimeType() {
   for (const t of ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"])
     if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
   return "";
 }
 
-// ---------- opnemen en versturen ----------
-let bezigMetOpnemen = false;
-function zetOpnemen(bezig) {       // tijdens een opname niet van stuk, gebruiker of microfoon wisselen
-  bezigMetOpnemen = bezig;
-  $("keuze").inert = bezig;
-  for (const id of ["gebruiker", "mic", "mic-test", "voorbeeld", "vorige", "volgende"]) $(id).disabled = bezig;
+// ---------- recording and sending ----------
+let recordingBusy = false;
+function setRecording(busy) {       // no other piece, user or microphone while recording
+  recordingBusy = busy;
+  $("chooser").inert = busy;
+  for (const id of ["user", "mic", "mic-test", "example", "previous", "next"]) $(id).disabled = busy;
 }
-$("opnemen").onclick = async () => {
-  stopAfspelen();
+$("record").onclick = async () => {
+  stopPlaying();
   if (recorder && recorder.state === "recording") { recorder.stop(); return; }
-  if (bezigMetOpnemen) return;
-  zetOpnemen(true);
-  const s = stuk(), g = gebruiker, delen = [];
-  $("speler").pause(); $("nogmaals").hidden = true;
-  $("opnemen").disabled = true; $("opnemen").textContent = "Microfoon aan…";
+  if (recordingBusy) return;
+  setRecording(true);
+  const s = piece(), g = user, parts = [];
+  $("player").pause(); $("again").hidden = true;
+  $("record").disabled = true; $("record").textContent = "Microfoon aan…";
   let stream = null;
   try {
     if (!navigator.mediaDevices) throw new Error("deze browser kan niet opnemen");
@@ -396,126 +396,126 @@ $("opnemen").onclick = async () => {
       channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const track = stream.getAudioTracks()[0];
     micInfo = { naam: track.label, ...track.getSettings() };
-    await vulMics(track.getSettings().deviceId);
+    await fillMics(track.getSettings().deviceId);
     startMeter(stream);
     const type = mimeType();
     recorder = new MediaRecorder(stream, type ? { mimeType: type } : {});
-    recorder.ondataavailable = (e) => e.data.size && delen.push(e.data);
+    recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
     recorder.onstop = () => {
       stopMeter(); stream.getTracks().forEach((t) => t.stop());
-      zetOpnemen(false);
-      $("opnemen").textContent = "⏺ Opnemen"; $("opnemen").className = "hoofd";
-      verstuur(g, s, new Blob(delen, { type: recorder.mimeType || "audio/webm" }), micInfo);
+      setRecording(false);
+      $("record").textContent = "⏺ Opnemen"; $("record").className = "primary";
+      send(g, s, new Blob(parts, { type: recorder.mimeType || "audio/webm" }), micInfo);
     };
-    $("uitslag").hidden = true;
-    await new Promise((r) => setTimeout(r, 700));     // een headset geeft bij het aanzetten een plof
+    $("result").hidden = true;
+    await new Promise((r) => setTimeout(r, 700));     // a headset gives a pop when it switches on
     recorder.start();
-    $("opnemen").textContent = "⏹ Stop"; $("opnemen").className = "opname";
+    $("record").textContent = "⏹ Stop"; $("record").className = "recording";
     $("status").textContent = `🔴 Lees nu voor (microfoon: ${micInfo.naam || "standaard"}). Druk daarna op Stop.`;
   } catch (e) {
     stopMeter(); if (stream) stream.getTracks().forEach((t) => t.stop());
-    zetOpnemen(false);
-    $("opnemen").textContent = "⏺ Opnemen";
-    $("status").textContent = geenMic(e);
+    setRecording(false);
+    $("record").textContent = "⏺ Opnemen";
+    $("status").textContent = noMic(e);
   }
-  $("opnemen").disabled = false;
+  $("record").disabled = false;
 };
 
-function toonNogmaals(tekst, actie) {
-  $("nogmaals").textContent = tekst; $("nogmaals").onclick = actie; $("nogmaals").hidden = false;
+function showAgain(text, action) {
+  $("again").textContent = text; $("again").onclick = action; $("again").hidden = false;
 }
-async function analyseerOpnieuw(g, stukId, naam) {
-  try { await haal(`/api/opnieuw/${naam}?gebruiker=${g}`, { method: "POST" }); }
+async function reanalyse(g, pieceId, name) {
+  try { await fetchJson(`/api/opnieuw/${name}?gebruiker=${g}`, { method: "POST" }); }
   catch (e) { $("status").textContent = "Opnieuw analyseren lukt niet: " + e.message + "."; return; }
-  $("uitslag").hidden = true; $("nogmaals").hidden = true;
-  volg(g, stukId, naam);
+  $("result").hidden = true; $("again").hidden = true;
+  follow(g, pieceId, name);
 }
-async function verstuur(g, s, blob, mic) {
-  const hier = () => gebruiker === g && stuk().id === s.id;
-  if ($("speler").src) URL.revokeObjectURL($("speler").src);
-  $("speler").src = URL.createObjectURL(blob); $("speler").hidden = false;
-  $("nogmaals").hidden = true;
+async function send(g, s, blob, mic) {
+  const here = () => user === g && piece().id === s.id;
+  if ($("player").src) URL.revokeObjectURL($("player").src);
+  $("player").src = URL.createObjectURL(blob); $("player").hidden = false;
+  $("again").hidden = true;
   $("status").textContent = "Versturen…";
   try {
-    const uit = await haal(`/api/opname?gebruiker=${g}&stuk=${s.id}`, {
+    const result = await fetchJson(`/api/opname?gebruiker=${g}&stuk=${s.id}`, {
       method: "POST", body: blob,
       headers: { "Content-Type": blob.type, "X-Microfoon": encodeURIComponent(JSON.stringify(mic || {})) } });
-    volg(g, s.id, uit.naam);
-    if (hier()) laadHistorie(s.id);
+    follow(g, s.id, result.naam);
+    if (here()) loadHistory(s.id);
   } catch (e) {
-    if (!hier()) { alert(`Je opname van „${s.tekst.slice(0, 40)}…” is niet verstuurd: ${e.message}.`); return; }
+    if (!here()) { alert(`Je opname van „${s.tekst.slice(0, 40)}…” is niet verstuurd: ${e.message}.`); return; }
     $("status").textContent = "Versturen is mislukt: " + e.message + ".";
-    // Een geweigerde opname (leeg, onleesbaar) wordt met nog eens versturen niet beter.
-    if (!e.status || e.status >= 500) toonNogmaals("↻ Nog eens versturen", () => verstuur(g, s, blob, mic));
+    // Sending a refused recording (empty, unreadable) again does not help.
+    if (!e.status || e.status >= 500) showAgain("↻ Nog eens versturen", () => send(g, s, blob, mic));
   }
 }
 
-// Wacht op de analyse (de server doet er één tegelijk); toont de uitslag als je nog bij dit stuk bent.
-const STAP = { whisper: "verstaan", klanken: "klanken", mfa: "uitlijnen" };
-const gevolgd = new Set();       // per opname hoogstens één lus
-async function volg(g, stukId, naam) {
-  const sleutel = wachtsleutel(g, stukId);
-  wachtend[sleutel] = naam;
-  if (gevolgd.has(g + naam)) return;
-  gevolgd.add(g + naam);
+// Waits for the analysis (the server does one at a time); shows the result if this piece is still on screen.
+const STEPS = { whisper: "verstaan", klanken: "klanken", mfa: "uitlijnen" };
+const followed = new Set();       // at most one loop per recording
+async function follow(g, pieceId, name) {
+  const key = waitingKey(g, pieceId);
+  waiting[key] = name;
+  if (followed.has(g + name)) return;
+  followed.add(g + name);
   const t0 = Date.now();
   try {
-    while (wachtend[sleutel] === naam) {
-      let d, verbroken = "";
-      try { d = await haal(api("analyse/" + naam, g)); } catch (e) { d = {}; verbroken = e.message; }
-      const hier = gebruiker === g && stuk() && stuk().id === stukId && !bezigMetOpnemen;
+    while (waiting[key] === name) {
+      let d, disconnected = "";
+      try { d = await fetchJson(api("analyse/" + name, g)); } catch (e) { d = {}; disconnected = e.message; }
+      const here = user === g && piece() && piece().id === pieceId && !recordingBusy;
       if (d.status === "klaar") {
-        delete wachtend[sleutel];
-        if (gebruiker === g) {
-          voortgang[stukId] = { kop: d.eindoordeel.kop, soort: d.eindoordeel.soort, tijd: d.tijd };
-          vulKiezers(); laadPatronen();
+        delete waiting[key];
+        if (user === g) {
+          progress[pieceId] = { kop: d.eindoordeel.kop, soort: d.eindoordeel.soort, tijd: d.tijd };
+          fillChoosers(); loadPatterns();
         }
-        if (hier) { toonUitslag(d); $("status").textContent = `Klaar (analyse ${d.sec} s).`; laadHistorie(stukId, naam); }
+        if (here) { showResult(d); $("status").textContent = `Klaar (analyse ${d.sec} s).`; loadHistory(pieceId, name); }
         return;
       }
       if (d.status === "mislukt") {
-        delete wachtend[sleutel];
-        if (hier) { $("status").textContent = "De analyse is mislukt."; laadHistorie(stukId, naam); toonNogmaals("↻ Opnieuw analyseren", () => analyseerOpnieuw(g, stukId, naam)); }
+        delete waiting[key];
+        if (here) { $("status").textContent = "De analyse is mislukt."; loadHistory(pieceId, name); showAgain("↻ Opnieuw analyseren", () => reanalyse(g, pieceId, name)); }
         return;
       }
       const sec = Math.round((Date.now() - t0) / 1000);
-      if (hier) $("status").textContent = verbroken ? `Even wachten: ${verbroken}. Ik probeer het opnieuw…`
-        : d.status === "bezig" ? `Analyseren: ${STAP[d.stap] || d.stap}… (${sec} s; op deze server duurt het even)`
+      if (here) $("status").textContent = disconnected ? `Even wachten: ${disconnected}. Ik probeer het opnieuw…`
+        : d.status === "bezig" ? `Analyseren: ${STEPS[d.stap] || d.stap}… (${sec} s; op deze server duurt het even)`
         : `In de wachtrij (plek ${d.plek})… Je kunt al verder met het volgende stuk; de uitslag komt bij Eerdere opnames.`;
       await new Promise((r) => setTimeout(r, 2500));
     }
-  } finally { gevolgd.delete(g + naam); }
+  } finally { followed.delete(g + name); }
 }
 
-// ---------- luisteren ----------
-let audioCtx = null, laatste = null, bron = null;
-const buffers = new Map();      // de laatste acht; een lange opname is tientallen MB groot
-// Afspelen stoppen: een knop die speelt, toont „⏹ Stop” (nog eens klikken = stoppen); Escape, een ander stuk of
-// opnemen stopt ook. afspeelNr telt op bij elke stop, zodat een reeks (eigen woord → voorbeeld) niet doorloopt.
-let afspeelNr = 0, speelKnop = null;
-function zetSpeelKnop(k) {
-  if (speelKnop) { speelKnop.textContent = speelKnop.dataset.label; speelKnop.classList.remove("speelt"); }
-  speelKnop = k;
-  if (k) { k.dataset.label = k.textContent; k.textContent = "⏹ Stop"; k.classList.add("speelt"); }
+// ---------- listening ----------
+let audioCtx = null, latest = null, source = null;
+const buffers = new Map();      // the last eight; a long recording takes tens of MB
+// Stopping: a playing button shows „⏹ Stop” (click again to stop); Escape, another piece or recording stops too.
+// playNumber goes up at every stop, so that a sequence (own word → example) does not continue.
+let playNumber = 0, playingButton = null;
+function setPlayingButton(k) {
+  if (playingButton) { playingButton.textContent = playingButton.dataset.label; playingButton.classList.remove("playing"); }
+  playingButton = k;
+  if (k) { k.dataset.label = k.textContent; k.textContent = "⏹ Stop"; k.classList.add("playing"); }
 }
-function stopAfspelen() {
-  afspeelNr++;
-  if (bron) { try { bron.stop(); } catch (e) {} bron = null; }
+function stopPlaying() {
+  playNumber++;
+  if (source) { try { source.stop(); } catch (e) {} source = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
-  zetSpeelKnop(null);
+  setPlayingButton(null);
 }
-async function speelMetKnop(knop, afspelen) {
-  if (speelKnop === knop) { stopAfspelen(); return; }
-  stopAfspelen();
-  const nr = afspeelNr;
-  zetSpeelKnop(knop);
-  try { await afspelen(nr); }
-  catch (e) { if (nr === afspeelNr) $("status").textContent = "Afspelen lukt niet: " + e.message + "."; }
-  finally { if (nr === afspeelNr) zetSpeelKnop(null); }
+async function playWithButton(button, playback) {
+  if (playingButton === button) { stopPlaying(); return; }
+  stopPlaying();
+  const nr = playNumber;
+  setPlayingButton(button);
+  try { await playback(nr); }
+  catch (e) { if (nr === playNumber) $("status").textContent = "Afspelen lukt niet: " + e.message + "."; }
+  finally { if (nr === playNumber) setPlayingButton(null); }
 }
 async function buffer(url) {
   audioCtx = audioCtx || new AudioContext();
-  if (audioCtx.state === "suspended") await audioCtx.resume();      // iOS, na een oproep of vergrendeling
+  if (audioCtx.state === "suspended") await audioCtx.resume();      // iOS, after a call or a locked screen
   let b = buffers.get(url);
   if (!b) {
     b = (async () => {
@@ -528,180 +528,180 @@ async function buffer(url) {
   }
   try { return await b; } catch (e) { buffers.delete(url); throw e; }
 }
-async function speel(url, van, tot, volgende) {
-  // Een stuk van een opname; de grenzen schuiven naar het stilste moment vlak buiten de woordgrens van MFA.
-  // volgende: begin van het volgende woord. Zit daartussen een pauze, dan loopt het stuk door tot het geluid
-  // echt ophoudt: MFA's woordenboek mist soms een klank (pluto = „p l ɵ ɔ”, zonder t) en zet het eind van het
-  // woord dan te vroeg; de rest belandt in de pauze ("plu" in plaats van "pluto").
-  const nr = afspeelNr;
+async function play(url, from, to, next) {
+  // Part of a recording; the limits move to the quietest moment just outside MFA's word boundary.
+  // next: start of the next word. With a pause in between, the part continues until the sound really stops:
+  // MFA's dictionary sometimes lacks a phone (pluto = „p l ɵ ɔ”, without t) and then ends the word too early,
+  // with the rest in the pause ("plu" instead of "pluto").
+  const nr = playNumber;
   const b = await buffer(url);
-  if (nr !== afspeelNr) return;                  // intussen gestopt
-  if (bron) { try { bron.stop(); } catch (e) {} }
-  bron = audioCtx.createBufferSource(); bron.buffer = b;
+  if (nr !== playNumber) return;                  // stopped meanwhile
+  if (source) { try { source.stop(); } catch (e) {} }
+  source = audioCtx.createBufferSource(); source.buffer = b;
   const gain = audioCtx.createGain();
-  bron.connect(gain); gain.connect(audioCtx.destination);
-  let start = 0, duur;
-  if (van != null && tot != null) {
-    start = stilsteMoment(b, van - 0.03, van);
-    let eind = stilsteMoment(b, tot, tot + 0.03);
-    if (volgende != null && volgende - tot > 0.1) eind = Math.max(eind, uitklinken(b, van, tot, volgende - 0.03));
-    duur = Math.min(b.duration - start, eind - start);
-    const nu = audioCtx.currentTime;
-    gain.gain.setValueAtTime(0, nu);
-    gain.gain.linearRampToValueAtTime(1, nu + 0.01);
-    gain.gain.setValueAtTime(1, nu + Math.max(0.01, duur - 0.015));
-    gain.gain.linearRampToValueAtTime(0, nu + duur);
+  source.connect(gain); gain.connect(audioCtx.destination);
+  let start = 0, duration;
+  if (from != null && to != null) {
+    start = quietestMoment(b, from - 0.03, from);
+    let end = quietestMoment(b, to, to + 0.03);
+    if (next != null && next - to > 0.1) end = Math.max(end, fadeOut(b, from, to, next - 0.03));
+    duration = Math.min(b.duration - start, end - start);
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + 0.01);
+    gain.gain.setValueAtTime(1, now + Math.max(0.01, duration - 0.015));
+    gain.gain.linearRampToValueAtTime(0, now + duration);
   }
-  await new Promise((klaar) => { bron.onended = klaar; bron.start(0, start, duur); });
+  await new Promise((done) => { source.onended = done; source.start(0, start, duration); });
 }
-function uitklinken(b, van, tot, grens) {
-  // Waar het geluid na 'tot' echt wegvalt: na het laatste geluid (energie boven 0,5% van het luidste stuk van
-  // het woord, ±7% in amplitude) 200 ms stilte. Een korte stilte telt niet: vóór een p, t of k is het ook even
-  // stil (pluto: 120 ms stil, dan een zachte „-to”). Hoogstens tot 'grens', plus 40 ms uitloop.
+function fadeOut(b, from, to, limit) {
+  // Where the sound after 'to' really ends: 200 ms of silence after the last sound (energy above 0.5% of the
+  // loudest part of the word, about 7% in amplitude). A short silence does not count: before p, t or k it is
+  // silent too (pluto: 120 ms, then a soft „-to”). At most until 'limit', plus 40 ms.
   const x = b.getChannelData(0), sr = b.sampleRate, n = Math.round(0.01 * sr);
-  const energie = (t) => { let e = 0; const a = Math.round(t * sr); for (let k = a; k < Math.min(x.length, a + n); k++) e += x[k] * x[k]; return e / n; };
-  let piek = 0;
-  for (let t = van; t < tot; t += 0.01) piek = Math.max(piek, energie(t));
-  let laatsteGeluid = tot;
-  for (let t = tot; t < grens && t - laatsteGeluid < 0.2; t += 0.01)
-    if (energie(t) > 0.005 * piek) laatsteGeluid = t + 0.01;
-  return Math.min(grens, laatsteGeluid + 0.04);
+  const energy = (t) => { let e = 0; const a = Math.round(t * sr); for (let k = a; k < Math.min(x.length, a + n); k++) e += x[k] * x[k]; return e / n; };
+  let peak = 0;
+  for (let t = from; t < to; t += 0.01) peak = Math.max(peak, energy(t));
+  let lastSound = to;
+  for (let t = to; t < limit && t - lastSound < 0.2; t += 0.01)
+    if (energy(t) > 0.005 * peak) lastSound = t + 0.01;
+  return Math.min(limit, lastSound + 0.04);
 }
-function stilsteMoment(b, van, tot) {
-  const x = b.getChannelData(0), sr = b.sampleRate, n = Math.round(0.01 * sr), stap = Math.round(0.0025 * sr);
-  let best = Math.max(0, Math.min(b.duration, (van + tot) / 2)), laagst = Infinity;
-  for (let a = Math.max(0, Math.round(van * sr - n / 2)); a + n <= Math.min(x.length, Math.round(tot * sr + n / 2)); a += stap) {
+function quietestMoment(b, from, to) {
+  const x = b.getChannelData(0), sr = b.sampleRate, n = Math.round(0.01 * sr), step = Math.round(0.0025 * sr);
+  let best = Math.max(0, Math.min(b.duration, (from + to) / 2)), lowest = Infinity;
+  for (let a = Math.max(0, Math.round(from * sr - n / 2)); a + n <= Math.min(x.length, Math.round(to * sr + n / 2)); a += step) {
     let e = 0;
     for (let k = a; k < a + n; k++) e += x[k] * x[k];
-    if (e < laagst) { laagst = e; best = (a + n / 2) / sr; }
+    if (e < lowest) { lowest = e; best = (a + n / 2) / sr; }
   }
   return best;
 }
-async function vergelijk(i) {
-  const w = laatste && laatste.woorden[i];
+async function compare(i) {
+  const w = latest && latest.woorden[i];
   if (!w) return;
-  stopAfspelen();
-  const nr = afspeelNr;
-  const knop = $("luisterwoorden").children[i];
-  knop && knop.classList.add("actief");
+  stopPlaying();
+  const nr = playNumber;
+  const button = $("listen-words").children[i];
+  button && button.classList.add("active");
   try {
-    // Begin van het volgende woord (of het eind van de opname): zover mag een woord uitklinken. Alleen bij het
-    // voorbeeld: daar is een pauze echt stil (alleen bij leestekens). In een eigen opname kan wat na een woord
-    // klinkt net zo goed het begin van het volgende woord of ademhaling zijn.
-    const na = (soort) => { const v = laatste.woorden.slice(i + 1).find((x) => x[soort]); return v ? v[soort][0] : w[soort][1] + 0.6; };
-    if (w.eigen) await speel(laatste.audio.eigen, ...w.eigen);
+    // Start of the next word (or the end of the recording): a word may fade out until there. Only for the example:
+    // its pauses (at punctuation) are really silent. In your own recording, what follows a word may just as well be
+    // the start of the next word or breathing.
+    const after = (kind) => { const v = latest.woorden.slice(i + 1).find((x) => x[kind]); return v ? v[kind][0] : w[kind][1] + 0.6; };
+    if (w.eigen) await play(latest.audio.eigen, ...w.eigen);
     await new Promise((r) => setTimeout(r, 300));
-    if (nr !== afspeelNr) return;
-    if (w.voorbeeld && laatste.audio.voorbeeld) await speel(laatste.audio.voorbeeld, ...w.voorbeeld, na("voorbeeld"));
+    if (nr !== playNumber) return;
+    if (w.voorbeeld && latest.audio.voorbeeld) await play(latest.audio.voorbeeld, ...w.voorbeeld, after("voorbeeld"));
   } catch (e) { $("status").textContent = "Afspelen lukt niet: " + e.message + "."; }
-  finally { knop && knop.classList.remove("actief"); }
+  finally { button && button.classList.remove("active"); }
 }
 
-// ---------- uitslag ----------
-function toonUitslag(uit) {
-  laatste = uit;
-  const e = uit.eindoordeel || {}, s = uit.score || {};
-  $("uitslag-tijd").textContent = "";
-  $("eind").className = "eind " + (e.soort || "");
-  $("eind-kop").textContent = e.kop || "";
-  $("eind-zin").textContent = e.zin || "";
-  $("eind-balk").style.width = Math.max(3, s.gelijkenis ?? 0) + "%";
-  const meld = [...(uit.meldingen || []), ...(uit.fouten || []).map((f) => "Analyse mislukt: " + f)];
-  $("meldingen").hidden = !meld.length;
-  $("meldingen").textContent = "⚠ " + meld.join(" ");
-  $("opnieuw-analyse").hidden = !(uit.fouten || []).length;
-  const g = gebruiker;
-  $("opnieuw-analyseren").onclick = () => analyseerOpnieuw(g, uit.stuk, uit.naam);
-  toonTips(uit); toonLuister(uit);
-  $("uitslag").hidden = false;
-  $("uitslag").scrollIntoView({ block: "start", behavior: "smooth" });
+// ---------- result ----------
+function showResult(result) {
+  latest = result;
+  const e = result.eindoordeel || {}, s = result.score || {};
+  $("result-time").textContent = "";
+  $("verdict").className = "verdict " + (e.soort || "");
+  $("verdict-heading").textContent = e.kop || "";
+  $("verdict-sentence").textContent = e.zin || "";
+  $("verdict-bar").style.width = Math.max(3, s.gelijkenis ?? 0) + "%";
+  const messages = [...(result.meldingen || []), ...(result.fouten || []).map((f) => "Analyse mislukt: " + f)];
+  $("messages").hidden = !messages.length;
+  $("messages").textContent = "⚠ " + messages.join(" ");
+  $("reanalyse").hidden = !(result.fouten || []).length;
+  const g = user;
+  $("reanalyse-button").onclick = () => reanalyse(g, result.stuk, result.naam);
+  showTips(result); showListen(result);
+  $("result").hidden = false;
+  $("result").scrollIntoView({ block: "start", behavior: "smooth" });
 }
-function toonTips(uit) {
+function showTips(result) {
   $("tips").innerHTML = "";
-  for (const t of uit.tips || []) {
+  for (const t of result.tips || []) {
     const d = document.createElement("div");
     d.className = "tip";
-    d.innerHTML = `<b>${opmaak(t.titel)}${t.terugkerend ? '<span class="terug">komt vaker terug</span>' : ""}</b>${opmaak(t.uitleg)}`;
-    const nrs = (t.woorden || [t.woord]).filter((i) => i != null && uit.woorden[i] && (uit.woorden[i].eigen || uit.woorden[i].voorbeeld));
-    if (nrs.length) d.append(document.createElement("br"));
-    for (const i of nrs) {
+    d.innerHTML = `<b>${markup(t.titel)}${t.terugkerend ? '<span class="recurring">komt vaker terug</span>' : ""}</b>${markup(t.uitleg)}`;
+    const numbers = (t.woorden || [t.woord]).filter((i) => i != null && result.woorden[i] && (result.woorden[i].eigen || result.woorden[i].voorbeeld));
+    if (numbers.length) d.append(document.createElement("br"));
+    for (const i of numbers) {
       const k = document.createElement("button");
-      k.textContent = `▶ „${uit.woorden[i].tekst.replace(/[.,!?;:]+$/, "")}”`;
-      k.onclick = () => vergelijk(i);
+      k.textContent = `▶ „${result.woorden[i].tekst.replace(/[.,!?;:]+$/, "")}”`;
+      k.onclick = () => compare(i);
       d.append(k);
     }
     $("tips").append(d);
   }
 }
-function toonLuister(uit) {
-  const tipwoorden = new Set((uit.tips || []).flatMap((t) => t.woorden || [t.woord]));
-  $("luister").hidden = !(uit.woorden || []).some((w) => w.eigen);
-  $("luisterwoorden").innerHTML = "";
-  $("woordinfo").hidden = true;
-  (uit.woorden || []).forEach((w, i) => {
+function showListen(result) {
+  const tipWords = new Set((result.tips || []).flatMap((t) => t.woorden || [t.woord]));
+  $("listen").hidden = !(result.woorden || []).some((w) => w.eigen);
+  $("listen-words").innerHTML = "";
+  $("word-info").hidden = true;
+  (result.woorden || []).forEach((w, i) => {
     const k = document.createElement("button");
     k.textContent = w.tekst;
-    // Rood: hier gaat een tip over. Oranje: één bron hoorde een fout. 'Let op' (Whisper twijfelde): geen kleur.
-    k.className = tipwoorden.has(i) ? "fout" : w.status === "fout" ? "let_op" : "";
+    // Red: a tip is about this word. Orange: one source heard an error. 'let_op' (Whisper doubted): no colour.
+    k.className = tipWords.has(i) ? "fout" : w.status === "fout" ? "let_op" : "";
     k.disabled = !w.eigen && !w.voorbeeld;
     k.onclick = () => {
-      const naam = w.tekst.replace(/[.,!?;:]+$/, "");
-      $("woordinfo").hidden = false;
-      $("woordinfo").innerHTML = `<b>${opmaak(naam)}</b>: ` + (w.uitleg && w.uitleg.length ? w.uitleg.map(opmaak).join(" · ") : "niets opvallends.");
-      vergelijk(i);
+      const name = w.tekst.replace(/[.,!?;:]+$/, "");
+      $("word-info").hidden = false;
+      $("word-info").innerHTML = `<b>${markup(name)}</b>: ` + (w.uitleg && w.uitleg.length ? w.uitleg.map(markup).join(" · ") : "niets opvallends.");
+      compare(i);
     };
-    $("luisterwoorden").append(k, " ");
+    $("listen-words").append(k, " ");
   });
-  $("hele-eigen").onclick = () => speelMetKnop($("hele-eigen"), () => speel(uit.audio.eigen));
-  $("hele-voorbeeld").hidden = !uit.audio.voorbeeld;
-  $("hele-voorbeeld").onclick = () => speelMetKnop($("hele-voorbeeld"), () => speel(uit.audio.voorbeeld));
+  $("whole-own").onclick = () => playWithButton($("whole-own"), () => play(result.audio.eigen));
+  $("whole-example").hidden = !result.audio.voorbeeld;
+  $("whole-example").onclick = () => playWithButton($("whole-example"), () => play(result.audio.voorbeeld));
 }
 
-async function laadPatronen() {
-  let pat = [];
-  const g = gebruiker;
-  try { pat = await haal(api("patronen", g)); } catch (e) {}
-  if (g !== gebruiker) return;
-  $("patronen").hidden = !pat.length;
-  $("patronenlijst").innerHTML = "";
-  for (const p of pat) {
+async function loadPatterns() {
+  let patterns = [];
+  const g = user;
+  try { patterns = await fetchJson(api("patronen", g)); } catch (e) {}
+  if (g !== user) return;
+  $("patterns").hidden = !patterns.length;
+  $("pattern-list").innerHTML = "";
+  for (const p of patterns) {
     const li = document.createElement("li");
-    li.innerHTML = `<b>${opmaak(p.titel)}</b> — ${p.aantal}× (${p.voorbeelden.map((w) => `<em>${opmaak(w)}</em>`).join(", ")})<br>` +
-                   `<span class="klein">${opmaak(p.uitleg)}</span>`;
-    $("patronenlijst").append(li);
+    li.innerHTML = `<b>${markup(p.titel)}</b> — ${p.aantal}× (${p.voorbeelden.map((w) => `<em>${markup(w)}</em>`).join(", ")})<br>` +
+                   `<span class="small">${markup(p.uitleg)}</span>`;
+    $("pattern-list").append(li);
   }
-  if (pat.length) $("patronen-bron").textContent = `Op basis van je laatste opname van ${pat[0].opnames} recent geoefende stukken.`;
+  if (patterns.length) $("pattern-source").textContent = `Op basis van je laatste opname van ${patterns[0].opnames} recent geoefende stukken.`;
 }
 
-async function laadHistorie(stukId, gekozen) {
-  let lijst = [];
-  const g = gebruiker;
-  try { lijst = await haal(api("geschiedenis/" + stukId, g)); } catch (e) {}
-  if (stuk().id !== stukId || g !== gebruiker) return;
-  $("historie").hidden = !lijst.length;
-  $("historielijst").innerHTML = "";
-  for (const h of lijst) {
+async function loadHistory(pieceId, chosen) {
+  let list = [];
+  const g = user;
+  try { list = await fetchJson(api("geschiedenis/" + pieceId, g)); } catch (e) {}
+  if (piece().id !== pieceId || g !== user) return;
+  $("history").hidden = !list.length;
+  $("history-list").innerHTML = "";
+  for (const h of list) {
     const k = document.createElement("button");
-    k.innerHTML = h.klaar ? `${h.tijd} · <span class="${KOPKLASSE[h.soort] || ""}">${opmaak(h.kop)}</span>` +
+    k.innerHTML = h.klaar ? `${h.tijd} · <span class="${HEADING_CLASS[h.soort] || ""}">${markup(h.kop)}</span>` +
                             (h.schaal != null ? ` (${h.schaal})` : "")
                           : `${h.tijd} · ${h.fout ? "mislukt" : "wordt geanalyseerd"}`;
-    if (h.naam === gekozen) k.className = "gekozen";
-    k.onclick = () => bekijk(h.naam, k);
-    $("historielijst").append(k);
+    if (h.naam === chosen) k.className = "chosen";
+    k.onclick = () => view(h.naam, k);
+    $("history-list").append(k);
   }
 }
-async function bekijk(naam, knop) {
-  const g = gebruiker, stukId = stuk().id;
+async function view(name, button) {
+  const g = user, pieceId = piece().id;
   let d;
-  try { d = await haal(api("analyse/" + naam, g)); } catch (e) { $("status").textContent = "Dat lukt niet: " + e.message + "."; return; }
-  if (g !== gebruiker || stukId !== stuk().id) return;
-  if (d.status !== "klaar") return volg(g, stukId, naam);
-  toonUitslag(d);
-  $("uitslag-tijd").textContent = `Opname van ${d.tijd}` + (d.microfoon && d.microfoon.naam ? ` · ${d.microfoon.naam}` : "");
-  [...$("historielijst").children].forEach((b) => b.classList.toggle("gekozen", b === knop));
+  try { d = await fetchJson(api("analyse/" + name, g)); } catch (e) { $("status").textContent = "Dat lukt niet: " + e.message + "."; return; }
+  if (g !== user || pieceId !== piece().id) return;
+  if (d.status !== "klaar") return follow(g, pieceId, name);
+  showResult(d);
+  $("result-time").textContent = `Opname van ${d.tijd}` + (d.microfoon && d.microfoon.naam ? ` · ${d.microfoon.naam}` : "");
+  [...$("history-list").children].forEach((b) => b.classList.toggle("chosen", b === button));
 }
 
-laad();
+load();
 </script>
 </body>
 </html>

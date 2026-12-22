@@ -1,6 +1,6 @@
 [tool.ruff]
 line-length = 120
-src = ["app/common", "app/web", "app/importeer", "app/diensten/klanken", "app/diensten/mfa", "test"]
+src = ["app/common", "app/web", "app/importer", "app/services/phones", "app/services/mfa", "test"]
 
 [tool.ruff.lint]
 select = ["B", "E4", "E7", "E9", "F", "I", "UP", "W"]
@@ -8,4 +8,4 @@ ignore = ["B007", "B905", "UP031"]
 
 [tool.pytest.ini_options]
 testpaths = ["test"]
-pythonpath = ["app/common", "app/web", "app/importeer", "app/diensten/klanken", "app/diensten/mfa"]
+pythonpath = ["app/common", "app/web", "app/importer", "app/services/phones", "app/services/mfa"]
