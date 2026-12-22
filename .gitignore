@@ -1,9 +1,9 @@
 __pycache__/
 *.pyc
-# Productieversie (app/): data en instellingen niet in git.
+# Recordings and settings stay out of git.
 app/data/
 app/.env
-# Lokale restanten van de proef (git-tag 'proef'): opnames, tussenbestanden en uitkomsten.
+# Local remains of the pilot (git tag 'proef').
 werk/
 bronnen/
 opnames/

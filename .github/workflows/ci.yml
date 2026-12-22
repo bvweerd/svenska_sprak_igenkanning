@@ -30,6 +30,7 @@ jobs:
         run: |
           pip install ruff==0.17.8
           ruff check
+          ruff format --check
       - name: Install
         run: |
           pip install -r test/requirements.txt
@@ -49,10 +50,10 @@ jobs:
       - name: Check the compose file and build the small images
         working-directory: app
         run: |
-          cp .env.voorbeeld .env
+          cp .env.example .env
           mkdir -p data/caddy data/caddy-config && chmod -R 777 data   # Caddy runs as uid 1000
           docker compose --profile bijwerken config --quiet
           docker compose build web importeer
           docker compose run --rm --no-deps web python -c "import server"
-          docker compose run --rm --no-deps importeer python -c "import importeer"
+          docker compose run --rm --no-deps importeer python -c "import import_texts"
           docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile

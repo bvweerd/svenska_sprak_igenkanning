@@ -1,21 +1,21 @@
-# Uitspraaktrainer Zweeds — productieversie voor een lichte server thuis (zie app/README.md).
+# Swedish pronunciation trainer for a light server at home (see ../README.md).
 #
-#   cp .env.voorbeeld .env              # adres, poort en gebruikers invullen
+#   cp .env.example .env                # fill in address, port and users
 #   docker compose build
-#   docker compose --profile bijwerken run --rm importeer      # teksten van de A- en B-site
-#   docker compose --profile bijwerken run --rm woordenboek    # uitspraak van namen e.d. (MFA-G2P)
-#   docker compose up -d                                       # trainer + voorbeeldstem op de achtergrond
+#   docker compose --profile bijwerken run --rm importeer      # texts of sites A and B
+#   docker compose --profile bijwerken run --rm woordenboek    # pronunciation of names (MFA G2P)
+#   docker compose up -d                                       # trainer, with the example voice in the background
 #
-# Alles wordt gebouwd vanuit deze map (app/). Alles draait als uid 1000; data/ moet
-# voor die gebruiker schrijfbaar zijn. CPU- en geheugengrenzen houden de rest van de server (Home Assistant)
-# bruikbaar: één analyse tegelijk, de drie modellen na elkaar, de voorbeeldstem op 1 kern met lage prioriteit.
+# Everything runs as uid 1000; data/ must be writable for that user. The CPU and memory limits keep the rest of the
+# server (Home Assistant) usable: one analysis at a time, the three models one after the other, the example voice on
+# one core with low priority. Service, image and variable names are Dutch: existing installations depend on them.
 
-x-altijd: &altijd
+x-common: &common
   restart: unless-stopped
   user: "1000:1000"
 
-# De oefenteksten en de uitspraak van namen e.d. staan in git (app/teksten/); de import werkt ze bij.
-x-teksten-env: &teksten-env
+# The texts and the pronunciation of names are in git (teksten/); the import updates them.
+x-texts-env: &texts-env
   TEKSTEN: /teksten/teksten.json
   WOORDENBOEK_EXTRA: /teksten/woordenboek_extra.dict
 
@@ -27,7 +27,7 @@ services:
     ports: ["${HTTPS_POORT:-8443}:${HTTPS_POORT:-8443}"]
     environment:
       SITE_ADRESSEN: ${SITE_ADRESSEN:-https://localhost:8443}
-      DEFAULT_SNI: ${DEFAULT_SNI:-localhost}      # certificaat voor wie geen naam meestuurt (IP-adres)
+      DEFAULT_SNI: ${DEFAULT_SNI:-localhost}      # certificate for clients that send no name (IP address)
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data
@@ -36,29 +36,29 @@ services:
     depends_on: [web]
 
   web:
-    <<: *altijd
+    <<: *common
     build: { context: ., dockerfile: web/Dockerfile }
     image: uitspraak/web
     environment:
-      <<: *teksten-env
+      <<: *texts-env
       GEBRUIKERS: ${GEBRUIKERS:-Gebruiker 1,Gebruiker 2}
-    ports: ["127.0.0.1:${WEB_POORT:-8090}:8080"]     # alleen op de server zelf (zonder microfoon: alleen kijken)
+    ports: ["127.0.0.1:${WEB_POORT:-8090}:8080"]     # only on the server itself
     volumes:
       - ./data:/data
       - ./teksten:/teksten:ro
-      - ./data/caddy:/caddy:ro                       # rootcertificaat voor /certificaat
-      # Bevroren ijking uit de proef (moedertaalsprekers = 100, Nederlands accent = 0); zie ONDERZOEK.md.
-      - ./ijking:/ijking:ro
+      - ./data/caddy:/caddy:ro                       # root certificate for /certificaat
+      # Frozen calibration of the pilot (native speakers = 100, Dutch accent = 0); see docs/RESEARCH.md.
+      - ./calibration:/calibration:ro
     cpus: 1
     mem_limit: 512m
     depends_on: [whisper-api, klanken-api, mfa-api]
 
   whisper-api:
-    <<: *altijd
-    build: { context: ., dockerfile: diensten/whisper/Dockerfile }
+    <<: *common
+    build: { context: ., dockerfile: services/whisper/Dockerfile }
     image: uitspraak/whisper
     environment:
-      <<: *teksten-env
+      <<: *texts-env
       WHISPER_API_MODEL: small
       WHISPER_THREADS: ${ANALYSE_KERNEN:-3}
     volumes: [./data:/data, ./teksten:/teksten:ro]
@@ -66,41 +66,41 @@ services:
     mem_limit: 1500m
 
   klanken-api:
-    <<: *altijd
-    build: { context: ., dockerfile: diensten/klanken/Dockerfile }
+    <<: *common
+    build: { context: ., dockerfile: services/phones/Dockerfile }
     image: uitspraak/klanken
     environment:
-      <<: *teksten-env
+      <<: *texts-env
       KLANKEN_THREADS: ${ANALYSE_KERNEN:-3}
-      ONEDNN_PRIMITIVE_CACHE_CAPACITY: "8"   # elke opname heeft een andere lengte: kernelcache begrenzen
+      ONEDNN_PRIMITIVE_CACHE_CAPACITY: "8"   # every recording has another length: limit the kernel cache
       LRU_CACHE_CAPACITY: "8"
     volumes: [./data:/data, ./teksten:/teksten:ro]
     cpus: ${ANALYSE_KERNEN:-3}
     mem_limit: 3g
 
   mfa-api:
-    <<: *altijd
-    build: { context: ., dockerfile: diensten/mfa/Dockerfile }
+    <<: *common
+    build: { context: ., dockerfile: services/mfa/Dockerfile }
     image: uitspraak/mfa
-    environment: *teksten-env
+    environment: *texts-env
     shm_size: "1gb"
     volumes: [./data:/data, ./teksten:/teksten:ro]
     cpus: ${ANALYSE_KERNEN:-3}
     mem_limit: 2g
 
-  voorbeeld:                        # voorbeeldstem (MMS) voor alle stukken, op de achtergrond
-    <<: *altijd
-    build: { context: ., dockerfile: diensten/klanken/Dockerfile }   # zelfde image als klanken-api
+  voorbeeld:                        # example voice (MMS) for all pieces, in the background
+    <<: *common
+    build: { context: ., dockerfile: services/phones/Dockerfile }   # same image as klanken-api
     image: uitspraak/klanken
-    command: ["python", "maak.py"]
+    command: ["python", "make_examples.py"]
     environment:
-      <<: *teksten-env
-      # PyTorch bewaart per invoerlengte een gecompileerde kernel (oneDNN); elk stuk heeft een andere lengte, dus
-      # zonder grens groeit het geheugen ±150 MB per stuk.
+      <<: *texts-env
+      # PyTorch keeps a compiled kernel (oneDNN) per input length; every piece has another length, so without a limit
+      # the memory grows by about 150 MB per piece.
       ONEDNN_PRIMITIVE_CACHE_CAPACITY: "8"
       LRU_CACHE_CAPACITY: "8"
       MALLOC_ARENA_MAX: "2"
-      OPNIEUW_NA: "100"              # na zoveel stukken herstart de taak zichzelf (geheugen vrij)
+      OPNIEUW_NA: "100"              # the task restarts itself after this many pieces to free memory
     volumes:
       - ./data:/data
       - ./teksten:/teksten:ro
@@ -108,9 +108,9 @@ services:
     mem_limit: 1500m
     depends_on: [klanken-api, mfa-api, web]
 
-  # ---------- bijwerken (alleen met 'docker compose --profile bijwerken run') ----------
+  # ---------- updating the texts (only with 'docker compose --profile bijwerken run') ----------
   importeer:
-    build: { context: ., dockerfile: importeer/Dockerfile }
+    build: { context: ., dockerfile: importer/Dockerfile }
     image: uitspraak/importeer
     user: "1000:1000"
     volumes:
@@ -120,11 +120,11 @@ services:
     profiles: [bijwerken]
 
   woordenboek:
-    build: { context: ., dockerfile: diensten/mfa/Dockerfile }       # zelfde image als mfa-api
+    build: { context: ., dockerfile: services/mfa/Dockerfile }       # same image as mfa-api
     image: uitspraak/mfa
     user: "1000:1000"
-    command: ["python", "woordenboek.py"]
-    environment: *teksten-env
+    command: ["python", "make_dictionary.py"]
+    environment: *texts-env
     shm_size: "1gb"
     volumes:
       - ./teksten:/teksten

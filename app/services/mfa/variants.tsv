@@ -1,7 +1,6 @@
-# Keuze-uitspraak: MFA mag per woord kiezen uit deze uitspraken en kiest de best passende.
-# Een gekozen 'fout'-variant bij een goede opname = onterecht afgekeurd; bij een D-opname = fout gevonden.
-# Alleen klanken uit het swedish_mfa-klankenstelsel (zie mfa/README in PLAN.md). ˧˩ … ˥˩ = woordaccent 2.
-# woord	label	uitspraak	toelichting
+# Chosen pronunciation: MFA may choose one of these per word, and takes the best match.
+# Only phones of the swedish_mfa set. ˧˩ … ˥˩ = pitch accent 2. The last column is shown on the page, so it is Dutch.
+# word	label	pronunciation	explanation
 sju	goed	ɧ ʉː	sj-klank + Zweedse u
 sju	fout	ɕ uː	Nederlandse 'sjoe' (dichtstbijzijnde: tj-klank + oe)
 sju	fout	ʂ uː	Nederlandse 'sjoe' (andere benadering)

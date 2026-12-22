@@ -1,18 +1,18 @@
-# HTTPS met een eigen certificaat (Caddy's interne CA). Nodig omdat browsers de microfoon alleen vrijgeven op
-# https:// of localhost. Het rootcertificaat staat daarna in data/caddy/caddy/pki/authorities/local/root.crt en is
-# te downloaden via /certificaat op de trainer.
+# HTTPS with our own certificate (Caddy's internal CA), because browsers only allow the microphone on https:// or
+# localhost. The root certificate is stored in data/caddy/caddy/pki/authorities/local/root.crt and can be downloaded
+# from /certificaat on the trainer.
 {
-	# Geen poging om het rootcertificaat in de container zelf te installeren.
+	# Do not try to install the root certificate in the container itself.
 	skip_install_trust
 	auto_https disable_redirects
-	# Browsers sturen geen SNI mee bij een IP-adres in de adresbalk; zonder dit faalt de TLS-handshake.
+	# Browsers send no SNI with an IP address; without this the TLS handshake fails.
 	default_sni {$DEFAULT_SNI:localhost}
 }
 
 {$SITE_ADRESSEN} {
 	tls internal
 	reverse_proxy web:8080
-	# Lange opnames en trage analyses: ruime limieten.
+	# Long recordings; server.py has the same limit.
 	request_body {
 		max_size 50MB
 	}
