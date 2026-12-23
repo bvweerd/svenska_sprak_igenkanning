@@ -186,11 +186,11 @@ async function load() {
   user = users.some((g) => g.id === storage.get("gebruiker")) ? storage.get("gebruiker") : users[0].id;
   $("user").value = user;
   if (!texts.length) { $("text").textContent = "Nog geen teksten: draai eerst de import (zie de README)."; return; }
-  $("record").disabled = false;
   await loadProgress();
   const target = location.hash.slice(1) || storage.get("stuk-" + user);
   const t = texts.find((t) => t.stukken.some((s) => s.id === target)) || texts[0];
   chooseText(t, Math.max(0, t.stukken.findIndex((s) => s.id === target)));
+  $("record").disabled = false;     // not before: a recording belongs to the chosen piece
   loadPatterns(); status(); setInterval(status, 30000);
 }
 
