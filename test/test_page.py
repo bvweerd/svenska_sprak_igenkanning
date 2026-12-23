@@ -171,3 +171,15 @@ def test_page_opened_before_the_server_answers(context, trainer: Trainer):
     page.goto(trainer.url)
     expect(page.locator("#text")).to_contain_text("geen verbinding met de server")
     expect(button(page, "Opnemen")).to_be_disabled()
+
+
+def test_recording_waits_for_the_text(context, trainer: Trainer):
+    page = context.new_page()
+    held = []
+    page.route("**/api/anna/voortgang", held.append)  # A slow server: the page does not know the piece yet
+    with page.expect_request("**/api/anna/voortgang"):
+        page.goto(trainer.url)
+    expect(button(page, "Opnemen")).to_be_disabled()
+    held[0].continue_()
+    expect(page.locator("#text")).to_have_text(TEXT)
+    expect(button(page, "Opnemen")).to_be_enabled()
